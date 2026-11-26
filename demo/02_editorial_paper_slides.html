@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Editorial Paper — HTML Slide Design System Prototype</title>
+<style>
+  :root {
+    --paper: #f7f4ee;
+    --paper-2: #eeeae1;
+    --ink: #1c1917;
+    --ink-2: #57534e;
+    --ink-3: #8c857b;
+    --rule: #d6d0c4;
+    --vermilion: #c84b31;
+    --forest: #2d4a3e;
+    --serif: "Georgia", "Songti SC", "Noto Serif SC", "STSong", serif;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    --ease: cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #1f1d1a;
+    color: var(--ink);
+    font-family: var(--sans);
+    overflow: hidden;
+    user-select: none;
+  }
+
+  #viewport {
+    width: 100vw; height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  #stage {
+    width: 1920px; height: 1080px;
+    background: var(--paper);
+    position: relative; overflow: hidden;
+    transform-origin: center center;
+    box-shadow: 0 30px 90px rgba(0,0,0,0.45);
+  }
+
+  /* Subtle paper grain via CSS gradients */
+  .paper-texture {
+    position: absolute; inset: 0; pointer-events: none;
+    background-image: radial-gradient(rgba(28,25,23,0.035) 1px, transparent 0);
+    background-size: 24px 24px;
+  }
+
+  .slide {
+    position: absolute; inset: 0;
+    padding: 68px 104px 148px 104px;
+    display: flex; flex-direction: column;
+    opacity: 0; pointer-events: none;
+    transform: translateX(30px);
+    transition: opacity 0.6s var(--ease), transform 0.6s var(--ease);
+  }
+  .slide.active { opacity: 1; pointer-events: auto; transform: translateX(0); }
+  body.remotion-mode .slide, body.remotion-mode .anim-item { transition: none !important; }
+
+  .anim-item {
+    opacity: 0; transform: translateY(20px);
+    transition: opacity 0.55s var(--ease), transform 0.55s var(--ease);
+  }
+  .slide.active .anim-item.visible { opacity: 1; transform: translateY(0); }
+
+  /* Editorial Running Header */
+  .masthead {
+    display: flex; justify-content: space-between; align-items: baseline;
+    border-bottom: 1.5px solid var(--ink);
+    padding-bottom: 16px; margin-bottom: 42px;
+    font-family: var(--mono); font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .masthead strong { color: var(--vermilion); font-weight: 700; }
+
+  /* Typography */
+  h1 {
+    font-family: var(--serif); font-size: 88px; font-weight: 700; line-height: 1.12;
+    letter-spacing: -0.02em; color: var(--ink);
+  }
+  h2 {
+    font-family: var(--serif); font-size: 54px; font-weight: 700; line-height: 1.2;
+    color: var(--ink); margin-bottom: 14px;
+  }
+  .lead {
+    font-size: 25px; line-height: 1.65; color: var(--ink-2); max-width: 980px;
+  }
+
+  /* Slide 1 Magazine Cover */
+  .cover-grid {
+    flex: 1; display: grid; grid-template-columns: 1.5fr 0.75fr; gap: 64px; align-items: end;
+  }
+  .issue-tag {
+    display: inline-block; background: var(--vermilion); color: #fff;
+    font-family: var(--mono); font-size: 15px; padding: 8px 18px; letter-spacing: 0.12em;
+    margin-bottom: 28px;
+  }
+  .cover-sidebar {
+    border-left: 1px solid var(--rule); padding-left: 44px;
+    display: flex; flex-direction: column; gap: 28px; padding-bottom: 12px;
+  }
+  .toc-item { border-top: 1px solid var(--rule); padding-top: 16px; }
+  .toc-num { font-family: var(--mono); font-size: 14px; color: var(--vermilion); }
+  .toc-title { font-family: var(--serif); font-size: 22px; margin-top: 4px; }
+
+  /* Slide 2 Interactive Lens Framework */
+  .lens-tabs {
+    display: flex; gap: 0; border-bottom: 1px solid var(--rule); margin: 24px 0 32px 0;
+  }
+  .lens-tab {
+    background: none; border: none; border-bottom: 3px solid transparent;
+    padding: 16px 32px; font-size: 21px; font-weight: 600; color: var(--ink-3);
+    cursor: pointer; font-family: var(--serif); transition: all 0.25s;
+  }
+  .lens-tab.active { color: var(--ink); border-bottom-color: var(--vermilion); }
+  .editorial-cols {
+    flex: 1; display: grid; grid-template-columns: 1.1fr 1fr; gap: 56px;
+  }
+  .pull-quote {
+    font-family: var(--serif); font-size: 40px; line-height: 1.4; color: var(--ink);
+    border-left: 5px solid var(--vermilion); padding-left: 36px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .pull-quote cite {
+    font-family: var(--mono); font-style: normal; font-size: 16px;
+    color: var(--ink-3); margin-top: 24px; letter-spacing: 0.06em;
+  }
+  .article-box {
+    background: var(--paper-2); padding: 40px; border: 1px solid var(--rule);
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .article-box h3 { font-family: var(--serif); font-size: 30px; margin-bottom: 18px; }
+  .article-box p { font-size: 21px; line-height: 1.75; color: var(--ink-2); }
+  .article-foot {
+    border-top: 1px solid var(--rule); padding-top: 18px; margin-top: 24px;
+    font-family: var(--mono); font-size: 15px; color: var(--forest);
+  }
+
+  /* Slide 3 Editorial Table / Matrix */
+  .matrix {
+    flex: 1; margin-top: 28px; display: grid; grid-template-columns: repeat(3, 1fr);
+    border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule);
+  }
+  .matrix-col {
+    padding: 36px 34px; border-right: 1px solid var(--rule);
+    display: flex; flex-direction: column; justify-content: space-between;
+    transition: background 0.25s; cursor: pointer;
+  }
+  .matrix-col:last-child { border-right: none; }
+  .matrix-col:hover, .matrix-col.active-col { background: var(--paper-2); }
+  .col-kicker { font-family: var(--mono); font-size: 14px; color: var(--vermilion); letter-spacing: 0.08em; }
+  .matrix-col h3 { font-family: var(--serif); font-size: 34px; margin: 14px 0 20px 0; }
+  .matrix-col p { font-size: 20px; line-height: 1.7; color: var(--ink-2); }
+  .col-metric {
+    margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--rule);
+    font-family: var(--serif); font-size: 42px; color: var(--forest);
+  }
+  .col-metric span { display: block; font-family: var(--sans); font-size: 15px; color: var(--ink-3); }
+
+  /* Slide 4 Interactive Data Story */
+  .chart-layout {
+    flex: 1; display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 48px; margin-top: 28px; align-items: stretch;
+  }
+  .chart-canvas {
+    background: var(--paper-2); border: 1px solid var(--rule); padding: 40px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .bars-v {
+    flex: 1; display: flex; align-items: flex-end; justify-content: space-around;
+    padding: 32px 20px 0 20px; border-bottom: 1.5px solid var(--ink);
+  }
+  .v-col {
+    display: flex; flex-direction: column; align-items: center; gap: 12px; cursor: pointer; width: 120px;
+  }
+  .v-bar {
+    width: 72px; background: var(--forest); transition: height 0.6s var(--ease), background 0.2s;
+  }
+  .v-col.selected .v-bar, .v-col:hover .v-bar { background: var(--vermilion); }
+  .v-val { font-family: var(--mono); font-size: 18px; font-weight: 700; }
+  .v-lbl { font-family: var(--mono); font-size: 15px; color: var(--ink-2); padding-top: 12px; }
+  .note-card {
+    border-top: 3px solid var(--ink); padding-top: 28px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .note-card h3 { font-family: var(--serif); font-size: 32px; margin-bottom: 18px; }
+  .note-card p { font-size: 21px; line-height: 1.75; color: var(--ink-2); }
+
+  /* Slide 5 Outro */
+  .outro-wrap {
+    flex: 1; display: grid; grid-template-columns: 1.3fr 0.7fr; gap: 60px; align-items: center;
+  }
+  .big-statement {
+    font-family: var(--serif); font-size: 62px; line-height: 1.25; color: var(--ink);
+  }
+  .big-statement em { font-style: italic; color: var(--vermilion); }
+
+  /* Safe Zone */
+  #safe-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 50; display: none; }
+  #safe-overlay.show { display: block; }
+  .safe-subtitle {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 15%;
+    background: rgba(200, 75, 49, 0.14); border-top: 2px dashed var(--vermilion);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); color: var(--vermilion); font-size: 18px; font-weight: 700;
+  }
+  .safe-pip {
+    position: absolute; right: 56px; bottom: 180px; width: 340px; height: 220px;
+    background: rgba(45, 74, 62, 0.16); border: 2px dashed var(--forest);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); color: var(--forest); font-size: 16px; font-weight: 700;
+  }
+
+  /* HUD */
+  #hud {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    background: rgba(28,25,23,0.92); color: #f7f4ee;
+    padding: 10px 18px; border-radius: 999px;
+    display: flex; align-items: center; gap: 14px; z-index: 100;
+    font-family: var(--mono); font-size: 13px;
+  }
+  body.remotion-mode #hud { display: none; }
+  #hud button {
+    background: rgba(255,255,255,0.12); border: none; color: #fff;
+    padding: 6px 12px; border-radius: 999px; cursor: pointer; font-family: var(--mono); font-size: 12px;
+  }
+  #hud button.on { background: var(--vermilion); }
+  #timeline-panel {
+    position: fixed; top: 18px; right: 18px; z-index: 100;
+    background: #1c1917; color: #f7f4ee; padding: 14px 18px; border-radius: 10px;
+    display: none; font-family: var(--mono); font-size: 12px; width: 320px;
+  }
+  #timeline-panel.show { display: block; }
+  #timeline-panel input { width: 100%; margin: 8px 0; accent-color: var(--vermilion); }
+</style>
+</head>
+<body>
+<div id="viewport">
+  <div id="stage">
+    <div class="paper-texture"></div>
+
+    <!-- SLIDE 1: EDITORIAL COVER -->
+    <section class="slide active" data-slide="0">
+      <div class="masthead">
+        <div><strong>EDITORIAL PAPER</strong> // DESIGN SYSTEM 02</div>
+        <div>VOL. 01 · ESSAY & STRATEGY DECK · 16:9</div>
+      </div>
+      <div class="cover-grid">
+        <div>
+          <div class="issue-tag anim-item" data-delay="0">DEPTH OVER NOISE</div>
+          <h1 class="anim-item" data-delay="10">从流量红利<br/>到价值系统</h1>
+          <p class="lead anim-item" data-delay="20" style="margin-top:32px;">
+            为深度口播、商业复盘与方法论专栏打造的纸感刊物级演示系统。克制的排版秩序，让观众注意力聚焦于讲述者与核心观点。
+          </p>
+        </div>
+        <div class="cover-sidebar anim-item" data-delay="26">
+          <div style="font-family:var(--mono); font-size:13px; color:var(--ink-3);">CONTENTS / STORYBOARD</div>
+          <div class="toc-item"><div class="toc-num">01</div><div class="toc-title">核心命题与视角切换</div></div>
+          <div class="toc-item"><div class="toc-num">02</div><div class="toc-title">三层增长模型拆解</div></div>
+          <div class="toc-item"><div class="toc-num">03</div><div class="toc-title">年度留存数据叙事</div></div>
+          <div class="toc-item"><div class="toc-num">04</div><div class="toc-title">结语与画中画留白</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: PERSPECTIVE LENS SWITCHER -->
+    <section class="slide" data-slide="1">
+      <div class="masthead">
+        <div><strong>CHAPTER 01</strong> // PERSPECTIVE LENS</div>
+        <div>INTERACTIVE TABS · CLICK TO SWITCH</div>
+      </div>
+      <h2 class="anim-item" data-delay="0">同一个问题，三种观察透镜</h2>
+      <div class="lens-tabs anim-item" data-delay="8">
+        <button class="lens-tab active" onclick="setLens(0, this)">Ⅰ. 用户心智视角</button>
+        <button class="lens-tab" onclick="setLens(1, this)">Ⅱ. 商业复利视角</button>
+        <button class="lens-tab" onclick="setLens(2, this)">Ⅲ. 组织执行视角</button>
+      </div>
+      <div class="editorial-cols anim-item" data-delay="18">
+        <div class="pull-quote">
+          <div id="lens-quote">“用户从来不为功能清单买单，他们只为确定性的结果与省下的时间买单。”</div>
+          <cite id="lens-cite">— LENS 01 · USER MENTAL MODEL</cite>
+        </div>
+        <div class="article-box">
+          <div>
+            <h3 id="lens-title">降低认知税，而非堆砌特性</h3>
+            <p id="lens-body">在信息极度过载的环境下，每一次让用户做多余选择的弹窗都在消耗信任。优秀的演示稿和优秀的产品一样，先删掉 60% 的次要信息，再放大唯一的核心主张。</p>
+          </div>
+          <div class="article-foot" id="lens-foot">KEY SIGNAL → 首次体验 30 秒内完成价值闭环</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: 3-COLUMN EDITORIAL MATRIX -->
+    <section class="slide" data-slide="2">
+      <div class="masthead">
+        <div><strong>CHAPTER 02</strong> // STRUCTURAL MATRIX</div>
+        <div>CLICK ANY COLUMN TO FOCUS</div>
+      </div>
+      <h2 class="anim-item" data-delay="0">长期主义产品的三层护城河</h2>
+      <p class="lead anim-item" data-delay="8">点击任意分栏可将其高亮为当前口播焦点，适合对比、分阶段拆解或案例对照。</p>
+      <div class="matrix anim-item" data-delay="18">
+        <div class="matrix-col active-col" onclick="focusCol(0)">
+          <div>
+            <div class="col-kicker">LAYER 01 // ACQUISITION</div>
+            <h3>内容信任入口</h3>
+            <p>用高质量、可复用的方法论与工具模板建立专业权威，取代高昂的买量获客。</p>
+          </div>
+          <div class="col-metric">3.4×<span>自然搜索与口碑转化占比</span></div>
+        </div>
+        <div class="matrix-col" onclick="focusCol(1)">
+          <div>
+            <div class="col-kicker">LAYER 02 // WORKFLOW</div>
+            <h3>工作流嵌入</h3>
+            <p>成为用户每日高频动作的默认起点，数据与模板随使用时间自然沉淀。</p>
+          </div>
+          <div class="col-metric">78%<span>90 日核心场景周活跃留存</span></div>
+        </div>
+        <div class="matrix-col" onclick="focusCol(2)">
+          <div>
+            <div class="col-kicker">LAYER 03 // ECOSYSTEM</div>
+            <h3>复利飞轮</h3>
+            <p>用户产出的资产反哺社区与模板库，形成极低边际成本的供给扩张。</p>
+          </div>
+          <div class="col-metric">128%<span>年度净金额留存率 (NDR)</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: INTERACTIVE DATA STORY -->
+    <section class="slide" data-slide="3">
+      <div class="masthead">
+        <div><strong>CHAPTER 03</strong> // DATA NARRATIVE</div>
+        <div>CLICK BARS TO INSPECT QUARTER INSIGHT</div>
+      </div>
+      <h2 class="anim-item" data-delay="0">季度复利曲线与拐点复盘</h2>
+      <div class="chart-layout">
+        <div class="chart-canvas anim-item" data-delay="12">
+          <div style="font-family:var(--mono); font-size:14px; color:var(--ink-3);">ORGANIC RETENTION INDEX (Q1–Q4)</div>
+          <div class="bars-v">
+            <div class="v-col" onclick="selectQuarter(0)"><div class="v-val">32</div><div class="v-bar" style="height:120px"></div><div class="v-lbl">Q1</div></div>
+            <div class="v-col" onclick="selectQuarter(1)"><div class="v-val">48</div><div class="v-bar" style="height:185px"></div><div class="v-lbl">Q2</div></div>
+            <div class="v-col selected" onclick="selectQuarter(2)"><div class="v-val">79</div><div class="v-bar" style="height:305px"></div><div class="v-lbl">Q3</div></div>
+            <div class="v-col" onclick="selectQuarter(3)"><div class="v-val">94</div><div class="v-bar" style="height:365px"></div><div class="v-lbl">Q4</div></div>
+          </div>
+        </div>
+        <div class="note-card anim-item" data-delay="22">
+          <div>
+            <div style="font-family:var(--mono); font-size:14px; color:var(--vermilion); margin-bottom:12px;" id="q-tag">Q3 INFLECTION POINT</div>
+            <h3 id="q-title">模板化工作流上线，触发自然传播</h3>
+            <p id="q-desc">第三季度将核心方法论封装为一键可运行的交互模板，单次分享带来的二次复用率跃升至 2.8 倍，成为全年增长拐点。</p>
+          </div>
+          <div style="font-family:var(--mono); font-size:14px; color:var(--ink-3); border-top:1px solid var(--rule); padding-top:16px;">
+            SOURCE: INTERNAL COHORT STUDY · 2026
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: OUTRO -->
+    <section class="slide" data-slide="4">
+      <div class="masthead">
+        <div><strong>EPILOGUE</strong> // CLOSING THOUGHT</div>
+        <div>RESERVED SPACE FOR SPEAKER CAMERA</div>
+      </div>
+      <div class="outro-wrap">
+        <div class="anim-item" data-delay="0">
+          <div class="big-statement">少即是多。<br/>让版式退后一步，<br/>让<em>观点</em>走到台前。</div>
+          <p class="lead" style="margin-top:32px;">Editorial Paper 专为中长视频深度口播设计，右侧与底部均已预留画中画与字幕安全区。</p>
+        </div>
+        <div class="anim-item" data-delay="18" style="height:440px; border:1.5px dashed var(--rule); display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:32px;">
+          <div style="font-family:var(--mono); font-size:14px; color:var(--vermilion); margin-bottom:12px;">TALKING HEAD ZONE</div>
+          <div style="font-family:var(--serif); font-size:28px; margin-bottom:10px;">口播人像 / 公众号卡片区</div>
+          <div style="font-size:17px; color:var(--ink-3);">按 G 键显示安全参考线</div>
+        </div>
+      </div>
+    </section>
+
+    <div id="safe-overlay">
+      <div class="safe-pip">PiP WEBCAM ZONE</div>
+      <div class="safe-subtitle">SUBTITLE SAFE ZONE (BOTTOM 15%)</div>
+    </div>
+  </div>
+</div>
+
+<div id="timeline-panel">
+  <div style="display:flex; justify-content:space-between; color:#f4a261; margin-bottom:6px;">
+    <span>REMOTION FRAME SIMULATOR</span>
+    <span id="frame-readout">F: 0 / 90</span>
+  </div>
+  <input type="range" id="frame-slider" min="0" max="90" value="45" />
+  <div style="color:#a8a29e; font-size:11px;">URL API: ?mode=remotion&slide=1&frame=30</div>
+</div>
+
+<div id="hud">
+  <button onclick="prevSlide()">← Prev</button>
+  <span id="slide-counter">01 / 05</span>
+  <button onclick="nextSlide()">Next →</button>
+  <button id="btn-safe" onclick="toggleSafe()">Safe Zone (G)</button>
+  <button id="btn-remotion" onclick="toggleTimeline()">Remotion Frame (R)</button>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  let currentSlide = 0;
+
+  function resizeStage() {
+    const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    document.getElementById('stage').style.transform = `scale(${scale})`;
+  }
+  window.addEventListener('resize', resizeStage);
+  resizeStage();
+
+  const lenses = [
+    {
+      q: "“用户从来不为功能清单买单，他们只为确定性的结果与省下的时间买单。”",
+      c: "— LENS 01 · USER MENTAL MODEL",
+      t: "降低认知税，而非堆砌特性",
+      b: "在信息极度过载的环境下，每一次让用户做多余选择的弹窗都在消耗信任。优秀的演示稿和优秀的产品一样，先删掉 60% 的次要信息，再放大唯一的核心主张。",
+      f: "KEY SIGNAL → 首次体验 30 秒内完成价值闭环"
+    },
+    {
+      q: "“真正健康的增长，不是靠预算堆出来的脉冲，而是靠留存滚出来的斜率。”",
+      c: "— LENS 02 · COMPOUNDING ECONOMICS",
+      t: "把一次性流量沉淀为资产",
+      b: "当每一次内容分享都能沉淀为可搜索、可复用的结构化知识库，获客成本会随时间递减，而用户生命周期价值则持续抬升。",
+      f: "KEY SIGNAL → 自然流量占比超过 60%"
+    },
+    {
+      q: "“战略如果不能翻译成一线每天可执行的动作规范，就只是一张墙上的海报。”",
+      c: "— LENS 03 · EXECUTION SYSTEM",
+      t: "用设计系统固化团队下限",
+      b: "将版式、节奏与数据表达沉淀为标准化的 Design System，让团队用 20% 的时间达到 90 分的交付水准，把精力留给真正的洞察。",
+      f: "KEY SIGNAL → 单期视频制作周期缩短 65%"
+    }
+  ];
+  function setLens(idx, btn) {
+    document.querySelectorAll('.lens-tab').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    const d = lenses[idx];
+    document.getElementById('lens-quote').textContent = d.q;
+    document.getElementById('lens-cite').textContent = d.c;
+    document.getElementById('lens-title').textContent = d.t;
+    document.getElementById('lens-body').textContent = d.b;
+    document.getElementById('lens-foot').textContent = d.f;
+  }
+
+  function focusCol(idx) {
+    document.querySelectorAll('.matrix-col').forEach((c, i) => c.classList.toggle('active-col', i === idx));
+  }
+
+  const quarters = [
+    { tag: "Q1 BASELINE", title: "冷启动与种子用户访谈", desc: "聚焦 50 位核心种子用户，验证痛点真实性，砍掉 4 个伪需求模块，确立核心价值主张。" },
+    { tag: "Q2 ITERATION", title: "打磨首日体验与交付路径", desc: "重构新手引导与内容结构，次周留存提升 16 个百分点，初步形成稳定复访习惯。" },
+    { tag: "Q3 INFLECTION POINT", title: "模板化工作流上线，触发自然传播", desc: "第三季度将核心方法论封装为一键可运行的交互模板，单次分享带来的二次复用率跃升至 2.8 倍，成为全年增长拐点。" },
+    { tag: "Q4 COMPOUNDING", title: "生态复利与品牌心智确立", desc: "用户自发产出衍生模板超过 300 套，形成正向内容飞轮，自然留存指数稳定在 94 高位。" }
+  ];
+  function selectQuarter(idx) {
+    document.querySelectorAll('.v-col').forEach((el, i) => el.classList.toggle('selected', i === idx));
+    const q = quarters[idx];
+    document.getElementById('q-tag').textContent = q.tag;
+    document.getElementById('q-title').textContent = q.title;
+    document.getElementById('q-desc').textContent = q.desc;
+  }
+
+  function showSlide(idx, frame = null) {
+    currentSlide = Math.max(0, Math.min(slides.length - 1, idx));
+    slides.forEach((s, i) => s.classList.toggle('active', i === currentSlide));
+    document.getElementById('slide-counter').textContent = `${String(currentSlide + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
+    const items = slides[currentSlide].querySelectorAll('.anim-item');
+    if (frame !== null) {
+      applyFrameToSlide(currentSlide, frame);
+    } else {
+      items.forEach(el => {
+        el.style.opacity = ''; el.style.transform = ''; el.classList.remove('visible');
+        setTimeout(() => el.classList.add('visible'), 40 + Number(el.dataset.delay || 0) * 16);
+      });
+    }
+  }
+
+  function applyFrameToSlide(slideIdx, frame) {
+    slides[slideIdx].querySelectorAll('.anim-item').forEach(el => {
+      const start = Number(el.dataset.delay || 0);
+      const p = Math.max(0, Math.min(1, (frame - start) / 16));
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.style.opacity = eased.toFixed(3);
+      el.style.transform = `translateY(${((1 - eased) * 24).toFixed(1)}px)`;
+    });
+    document.getElementById('frame-readout').textContent = `F: ${frame} / 90`;
+  }
+
+  function nextSlide() { showSlide(currentSlide + 1); }
+  function prevSlide() { showSlide(currentSlide - 1); }
+  function toggleSafe() {
+    document.getElementById('safe-overlay').classList.toggle('show');
+    document.getElementById('btn-safe').classList.toggle('on');
+  }
+  function toggleTimeline() {
+    const panel = document.getElementById('timeline-panel');
+    const isOpen = panel.classList.toggle('show');
+    document.getElementById('btn-remotion').classList.toggle('on', isOpen);
+    if (isOpen) applyFrameToSlide(currentSlide, Number(document.getElementById('frame-slider').value));
+  }
+  document.getElementById('frame-slider').addEventListener('input', e => applyFrameToSlide(currentSlide, Number(e.target.value)));
+
+  window.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); nextSlide(); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); prevSlide(); }
+    if (e.key.toLowerCase() === 'g') toggleSafe();
+    if (e.key.toLowerCase() === 'r') toggleTimeline();
+    if (e.key >= '1' && e.key <= '5') showSlide(Number(e.key) - 1);
+  });
+
+  window.__SLIDE_API__ = {
+    setSlide: i => showSlide(i),
+    setFrame: f => { document.body.classList.add('remotion-mode'); applyFrameToSlide(currentSlide, f); },
+    getMeta: () => ({ designSystem: "Editorial Paper", width: 1920, height: 1080, fps: 30, totalSlides: slides.length })
+  };
+
+  const params = new URLSearchParams(location.search);
+  const initSlide = Number(params.get('slide') || 0);
+  if (params.get('mode') === 'remotion') {
+    document.body.classList.add('remotion-mode');
+    showSlide(initSlide, Number(params.get('frame') || 45));
+  } else {
+    showSlide(initSlide);
+  }
+</script>
+</body>
+</html>

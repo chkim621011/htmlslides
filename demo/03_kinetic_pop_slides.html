@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kinetic Pop — HTML Slide Design System Prototype</title>
+<style>
+  :root {
+    --bg: #fffdf5;
+    --ink: #111111;
+    --yellow: #ffd600;
+    --coral: #ff4d4d;
+    --blue: #2563eb;
+    --mint: #10b981;
+    --lavender: #c4b5fd;
+    --border: 3.5px solid #111111;
+    --shadow: 8px 8px 0px #111111;
+    --shadow-sm: 5px 5px 0px #111111;
+    --font: "Space Grotesk", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #141414; color: var(--ink);
+    font-family: var(--font); overflow: hidden; user-select: none;
+  }
+
+  #viewport {
+    width: 100vw; height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  #stage {
+    width: 1920px; height: 1080px;
+    background: var(--bg);
+    position: relative; overflow: hidden;
+    transform-origin: center center;
+    box-shadow: 0 30px 100px rgba(0,0,0,0.65);
+  }
+
+  /* Polka dot background pattern */
+  .pop-bg {
+    position: absolute; inset: 0; pointer-events: none;
+    background-image: radial-gradient(rgba(17,17,17,0.12) 2px, transparent 2px);
+    background-size: 36px 36px;
+  }
+
+  .slide {
+    position: absolute; inset: 0;
+    padding: 64px 88px 148px 88px;
+    display: flex; flex-direction: column;
+    opacity: 0; pointer-events: none;
+    transform: scale(0.95);
+    transition: opacity 0.4s ease, transform 0.45s var(--spring);
+  }
+  .slide.active { opacity: 1; pointer-events: auto; transform: scale(1); }
+  body.remotion-mode .slide, body.remotion-mode .anim-item { transition: none !important; }
+
+  .anim-item {
+    opacity: 0; transform: translateY(36px) scale(0.94);
+    transition: opacity 0.45s ease, transform 0.55s var(--spring);
+  }
+  .slide.active .anim-item.visible { opacity: 1; transform: translateY(0) scale(1); }
+
+  /* Top Sticker Bar */
+  .sticker-bar {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;
+  }
+  .sticker {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 10px 22px; border: var(--border); box-shadow: var(--shadow-sm);
+    border-radius: 14px; font-weight: 800; font-size: 18px; background: var(--yellow);
+  }
+  .sticker.blue { background: var(--blue); color: #fff; }
+  .sticker.coral { background: var(--coral); color: #fff; }
+  .sticker.mint { background: var(--mint); color: #fff; }
+
+  /* Neo-Brutalist Box */
+  .pop-card {
+    background: #fff; border: var(--border); box-shadow: var(--shadow);
+    border-radius: 24px; padding: 34px;
+  }
+
+  h1 {
+    font-size: 96px; font-weight: 900; line-height: 1.06; letter-spacing: -0.03em;
+  }
+  h2 {
+    font-size: 58px; font-weight: 900; line-height: 1.15; letter-spacing: -0.02em; margin-bottom: 14px;
+  }
+  .highlight {
+    display: inline-block; background: var(--yellow); padding: 2px 16px;
+    border: var(--border); border-radius: 14px; transform: rotate(-1.2deg);
+  }
+
+  /* Slide 1 Cover */
+  .hero-box {
+    flex: 1; display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 42px; align-items: center;
+  }
+  .hero-visual {
+    height: 520px; background: var(--blue); border: var(--border); box-shadow: var(--shadow);
+    border-radius: 30px; position: relative; overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px;
+    color: #fff; text-align: center;
+  }
+  .badge-float {
+    background: var(--yellow); color: var(--ink); border: var(--border); box-shadow: var(--shadow-sm);
+    padding: 12px 24px; border-radius: 999px; font-weight: 900; font-size: 22px;
+    transform: rotate(3deg); margin-bottom: 24px;
+  }
+
+  /* Slide 2 Interactive Flip Cards (Myth vs Fact) */
+  .flip-grid {
+    flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 26px;
+  }
+  .flip-card {
+    cursor: pointer; display: flex; flex-direction: column; justify-content: space-between;
+    transition: transform 0.25s var(--spring), background 0.25s;
+  }
+  .flip-card:hover { transform: translate(-4px, -4px); }
+  .flip-card.flipped { background: var(--yellow); }
+  .flip-tag {
+    display: inline-block; padding: 6px 16px; border: 2.5px solid var(--ink);
+    border-radius: 999px; font-weight: 800; font-size: 16px; align-self: flex-start;
+    background: var(--coral); color: #fff;
+  }
+  .flip-card.flipped .flip-tag { background: var(--mint); }
+  .flip-card h3 { font-size: 32px; font-weight: 900; line-height: 1.3; margin: 22px 0; }
+  .flip-card p { font-size: 21px; line-height: 1.55; font-weight: 500; }
+  .flip-hint {
+    margin-top: 20px; font-family: var(--mono); font-size: 15px; font-weight: 700;
+    padding-top: 16px; border-top: 2.5px dashed rgba(17,17,17,0.3);
+  }
+
+  /* Slide 3 Interactive Stepper / Kinetic Formula */
+  .step-bar { display: flex; gap: 18px; margin: 20px 0 28px 0; }
+  .step-pill {
+    padding: 14px 28px; border: var(--border); border-radius: 16px; background: #fff;
+    font-size: 20px; font-weight: 800; cursor: pointer; box-shadow: var(--shadow-sm);
+    transition: transform 0.2s var(--spring), background 0.2s;
+  }
+  .step-pill.active { background: var(--yellow); transform: translateY(-4px); }
+  .formula-stage {
+    flex: 1; display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 36px; align-items: stretch;
+  }
+  .formula-card {
+    display: flex; flex-direction: column; justify-content: center; gap: 24px;
+    background: var(--lavender);
+  }
+  .big-num {
+    font-size: 120px; font-weight: 900; line-height: 1;
+    -webkit-text-stroke: 3px var(--ink); color: #fff;
+  }
+
+  /* Slide 4 Interactive Mini Quiz / Engagement */
+  .quiz-wrap {
+    flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 36px; margin-top: 24px;
+  }
+  .quiz-opts { display: flex; flex-direction: column; gap: 20px; }
+  .quiz-btn {
+    text-align: left; padding: 26px 30px; background: #fff; border: var(--border);
+    box-shadow: var(--shadow-sm); border-radius: 20px; font-size: 24px; font-weight: 800;
+    cursor: pointer; font-family: var(--font); transition: transform 0.2s var(--spring), background 0.2s;
+  }
+  .quiz-btn:hover { transform: translate(-3px, -3px); background: #fef9c3; }
+  .quiz-btn.correct { background: var(--mint); color: #fff; }
+  .quiz-btn.wrong { background: var(--coral); color: #fff; }
+  .quiz-feedback {
+    display: flex; flex-direction: column; justify-content: center; gap: 20px;
+    background: var(--yellow);
+  }
+
+  /* Slide 5 Outro */
+  .outro-pop {
+    flex: 1; display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 40px; align-items: center;
+  }
+  .cta-pill {
+    display: inline-flex; align-items: center; gap: 14px; margin-top: 30px;
+    background: var(--coral); color: #fff; border: var(--border); box-shadow: var(--shadow);
+    padding: 20px 36px; border-radius: 20px; font-size: 26px; font-weight: 900;
+  }
+
+  /* Safe Zone */
+  #safe-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 50; display: none; }
+  #safe-overlay.show { display: block; }
+  .safe-subtitle {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 15%;
+    background: rgba(255, 77, 77, 0.2); border-top: 3px dashed var(--coral);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 18px; font-weight: 800; color: var(--ink);
+  }
+  .safe-pip {
+    position: absolute; right: 48px; bottom: 180px; width: 340px; height: 220px;
+    background: rgba(37, 99, 235, 0.2); border: 3px dashed var(--blue); border-radius: 20px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 16px; font-weight: 800; color: var(--blue);
+  }
+
+  /* HUD */
+  #hud {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    background: #111; color: #fff; border: 2px solid #fff;
+    padding: 10px 18px; border-radius: 999px;
+    display: flex; align-items: center; gap: 14px; z-index: 100;
+    font-family: var(--mono); font-size: 13px;
+  }
+  body.remotion-mode #hud { display: none; }
+  #hud button {
+    background: #27272a; border: none; color: #fff;
+    padding: 6px 12px; border-radius: 999px; cursor: pointer; font-family: var(--mono); font-size: 12px;
+  }
+  #hud button.on { background: var(--yellow); color: #111; font-weight: 800; }
+  #timeline-panel {
+    position: fixed; top: 18px; right: 18px; z-index: 100;
+    background: #111; color: #fff; border: 2px solid var(--yellow);
+    padding: 14px 18px; border-radius: 14px; display: none;
+    font-family: var(--mono); font-size: 12px; width: 320px;
+  }
+  #timeline-panel.show { display: block; }
+  #timeline-panel input { width: 100%; margin: 8px 0; accent-color: var(--yellow); }
+</style>
+</head>
+<body>
+<div id="viewport">
+  <div id="stage">
+    <div class="pop-bg"></div>
+
+    <!-- SLIDE 1: HERO -->
+    <section class="slide active" data-slide="0">
+      <div class="sticker-bar">
+        <div class="sticker">⚡ KINETIC POP // DESIGN SYSTEM 03</div>
+        <div class="sticker blue">HIGH-ENERGY EXPLAINER · 30FPS</div>
+      </div>
+      <div class="hero-box">
+        <div>
+          <h1 class="anim-item" data-delay="0">3 分钟看懂<br/><span class="highlight">反直觉</span>系统</h1>
+          <p class="anim-item" data-delay="12" style="font-size:28px; font-weight:600; line-height:1.5; margin-top:32px; max-width:920px;">
+            高饱和波普撞色 + 弹簧动效 + 强互动组件。专为知识区爆款视频、科普动画与产品高能发布打造。
+          </p>
+        </div>
+        <div class="hero-visual anim-item" data-delay="20">
+          <div class="badge-float">🔥 完播率 +42% 秘诀</div>
+          <div style="font-size:52px; font-weight:900; line-height:1.2;">每 8 秒<br/>一次视觉钩子</div>
+          <div style="margin-top:20px; font-size:20px; opacity:0.9;">支持点击翻转 / 问答互动 / Remotion 逐帧渲染</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: INTERACTIVE MYTH VS FACT FLIP CARDS -->
+    <section class="slide" data-slide="1">
+      <div class="sticker-bar">
+        <div class="sticker coral">02 // CLICK TO FLIP CARDS</div>
+        <div class="sticker">点击卡片揭晓真相！</div>
+      </div>
+      <h2 class="anim-item" data-delay="0">三个最容易踩坑的直觉误区</h2>
+      <div class="flip-grid">
+        <div class="pop-card flip-card anim-item" data-delay="10" onclick="toggleFlip(this, 0)">
+          <div>
+            <span class="flip-tag">❌ 常见误区 01</span>
+            <h3 class="f-title">“页面信息越全，观众收获越大”</h3>
+            <p class="f-body">把整篇逐字稿塞进画面里，以为这样显得干货满满。</p>
+          </div>
+          <div class="flip-hint">👆 点击翻面看真相</div>
+        </div>
+        <div class="pop-card flip-card anim-item" data-delay="18" onclick="toggleFlip(this, 1)">
+          <div>
+            <span class="flip-tag">❌ 常见误区 02</span>
+            <h3 class="f-title">“动画越多越炫酷，视频越高级”</h3>
+            <p class="f-body">给每个文字加上旋转飞入和闪烁特效，分散注意力。</p>
+          </div>
+          <div class="flip-hint">👆 点击翻面看真相</div>
+        </div>
+        <div class="pop-card flip-card anim-item" data-delay="26" onclick="toggleFlip(this, 2)">
+          <div>
+            <span class="flip-tag">❌ 常见误区 03</span>
+            <h3 class="f-title">“PPT 和视频剪辑必须做两遍”</h3>
+            <p class="f-body">先做一份演示稿，录完屏再去 AE 里重新手搓一遍动效。</p>
+          </div>
+          <div class="flip-hint">👆 点击翻面看真相</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: INTERACTIVE STEPPER -->
+    <section class="slide" data-slide="2">
+      <div class="sticker-bar">
+        <div class="sticker mint">03 // 3-STEP KINETIC FORMULA</div>
+        <div class="sticker">CLICK STEPS TO ADVANCE</div>
+      </div>
+      <h2 class="anim-item" data-delay="0">爆款知识视频的黄金三拍节奏</h2>
+      <div class="step-bar anim-item" data-delay="10">
+        <button class="step-pill active" onclick="setStep(0, this)">STEP 01 · 钩子</button>
+        <button class="step-pill" onclick="setStep(1, this)">STEP 02 · 拆解</button>
+        <button class="step-pill" onclick="setStep(2, this)">STEP 03 · 反转</button>
+      </div>
+      <div class="formula-stage anim-item" data-delay="18">
+        <div class="pop-card formula-card">
+          <div class="big-num" id="st-num">01</div>
+          <h3 style="font-size:44px; font-weight:900;" id="st-title">前 5 秒抛出反直觉冲突</h3>
+          <p style="font-size:24px; font-weight:600; line-height:1.55;" id="st-desc">不要从“大家好欢迎来到本期视频”开始！直接用大字报 + 视觉反差把观众按在屏幕上。</p>
+        </div>
+        <div class="pop-card" style="display:flex; flex-direction:column; justify-content:space-between; background:#fff;">
+          <div>
+            <div class="sticker" style="margin-bottom:24px;" id="st-badge">MOTION SPEC // SPRING POP</div>
+            <h4 style="font-size:28px; font-weight:900; margin-bottom:16px;">Remotion 动效参数建议</h4>
+            <p style="font-size:22px; line-height:1.65;" id="st-spec">spring({ fps: 30, config: { damping: 12, stiffness: 180 } })<br/>配合 120ms 的清脆 Pop 音效，瞬间拉满节奏感。</p>
+          </div>
+          <div style="background:var(--yellow); border:var(--border); border-radius:16px; padding:20px; font-weight:800; font-size:20px;" id="st-tip">
+            💡 建议停留时长：4 ~ 6 秒（120 ~ 180 帧）
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: INTERACTIVE AUDIENCE QUIZ -->
+    <section class="slide" data-slide="3">
+      <div class="sticker-bar">
+        <div class="sticker blue">04 // INTERACTIVE POLL</div>
+        <div class="sticker coral">LIVE DEMO WIDGET</div>
+      </div>
+      <h2 class="anim-item" data-delay="0">随堂小测：视频字幕安全区应该留多少？</h2>
+      <div class="quiz-wrap anim-item" data-delay="12">
+        <div class="quiz-opts">
+          <button class="quiz-btn" onclick="answerQuiz(this, false, 'A')">A. 底部留 30px 就够了，字幕很小不占地方</button>
+          <button class="quiz-btn" onclick="answerQuiz(this, true, 'B')">B. 底部预留约 15%（162px），避开双语字幕与进度条</button>
+          <button class="quiz-btn" onclick="answerQuiz(this, false, 'C')">C. 不用预留，剪辑的时候把画面整体往上移就行</button>
+        </div>
+        <div class="pop-card quiz-feedback">
+          <div class="sticker" id="qz-status" style="align-self:flex-start; background:#fff;">WAITING FOR ANSWER...</div>
+          <h3 style="font-size:38px; font-weight:900;" id="qz-title">点击左侧选项试试看！</h3>
+          <p style="font-size:23px; font-weight:600; line-height:1.6;" id="qz-desc">在直播录屏或互动分享中，加入一道 10 秒小测能瞬间拉回观众注意力。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: OUTRO -->
+    <section class="slide" data-slide="4">
+      <div class="sticker-bar">
+        <div class="sticker">🎉 05 // WRAP UP</div>
+        <div class="sticker mint">READY FOR REMOTION EXPORT</div>
+      </div>
+      <div class="outro-pop">
+        <div class="anim-item" data-delay="0">
+          <h1>代码即画布<br/><span class="highlight">一次编写</span>双端复用</h1>
+          <p style="font-size:26px; font-weight:600; margin-top:28px; line-height:1.5;">
+            按 <kbd style="background:#fff; border:2px solid #111; padding:2px 10px; border-radius:8px;">G</kbd> 检查视频安全区，按 <kbd style="background:#fff; border:2px solid #111; padding:2px 10px; border-radius:8px;">R</kbd> 拖动 Remotion 帧轴实时预览确定性动画。
+          </p>
+          <div class="cta-pill">🚀 开始用 HTML 制作你的下一期视频</div>
+        </div>
+        <div class="pop-card anim-item" data-delay="20" style="height:440px; background:var(--mint); color:#fff; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;">
+          <div style="font-size:64px; margin-bottom:16px;">🎥</div>
+          <div style="font-size:32px; font-weight:900; margin-bottom:10px;">口播摄像头 / 贴纸区</div>
+          <div style="font-size:20px; font-weight:600;">已自动避让底部字幕区</div>
+        </div>
+      </div>
+    </section>
+
+    <div id="safe-overlay">
+      <div class="safe-pip">PiP WEBCAM ZONE</div>
+      <div class="safe-subtitle">SUBTITLE SAFE ZONE (BOTTOM 15% — 162px)</div>
+    </div>
+  </div>
+</div>
+
+<div id="timeline-panel">
+  <div style="display:flex; justify-content:space-between; color:var(--yellow); margin-bottom:6px;">
+    <span>REMOTION FRAME SIMULATOR</span>
+    <span id="frame-readout">F: 0 / 90</span>
+  </div>
+  <input type="range" id="frame-slider" min="0" max="90" value="45" />
+  <div style="color:#a1a1aa; font-size:11px;">URL API: ?mode=remotion&slide=1&frame=30</div>
+</div>
+
+<div id="hud">
+  <button onclick="prevSlide()">← Prev</button>
+  <span id="slide-counter">01 / 05</span>
+  <button onclick="nextSlide()">Next →</button>
+  <button id="btn-safe" onclick="toggleSafe()">Safe Zone (G)</button>
+  <button id="btn-remotion" onclick="toggleTimeline()">Remotion Frame (R)</button>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  let currentSlide = 0;
+
+  function resizeStage() {
+    const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    document.getElementById('stage').style.transform = `scale(${scale})`;
+  }
+  window.addEventListener('resize', resizeStage);
+  resizeStage();
+
+  const flipContent = [
+    {
+      myth: ["❌ 常见误区 01", "“页面信息越全，观众收获越大”", "把整篇逐字稿塞进画面里，以为这样显得干货满满。"],
+      fact: ["✅ 真实规律 01", "“一页只讲一个钩子”", "视频观众同时在听声音，单页超过 30 个字就会产生阅读阻力，留白才是高级感。"]
+    },
+    {
+      myth: ["❌ 常见误区 02", "“动画越多越炫酷，视频越高级”", "给每个文字加上旋转飞入和闪烁特效，分散注意力。"],
+      fact: ["✅ 真实规律 02", "“动效只为引导视线服务”", "用统一的弹性曲线控制入场节奏，只在关键数据与转折点给高能动效。"]
+    },
+    {
+      myth: ["❌ 常见误区 03", "“PPT 和视频剪辑必须做两遍”", "先做一份演示稿，录完屏再去 AE 里重新手搓一遍动效。"],
+      fact: ["✅ 真实规律 03", "“HTML + Remotion 一次成型”", "浏览器里直接交互演示，切到 Remotion 帧模式直接导出 4K 60fps 成片！"]
+    }
+  ];
+  function toggleFlip(card, idx) {
+    const isFlipped = card.classList.toggle('flipped');
+    const data = isFlipped ? flipContent[idx].fact : flipContent[idx].myth;
+    card.querySelector('.flip-tag').textContent = data[0];
+    card.querySelector('.f-title').textContent = data[1];
+    card.querySelector('.f-body').textContent = data[2];
+    card.querySelector('.flip-hint').textContent = isFlipped ? "🔄 点击翻回误区" : "👆 点击翻面看真相";
+  }
+
+  const steps = [
+    {
+      num: "01", title: "前 5 秒抛出反直觉冲突",
+      desc: "不要从“大家好欢迎来到本期视频”开始！直接用大字报 + 视觉反差把观众按在屏幕上。",
+      badge: "MOTION SPEC // SPRING POP",
+      spec: "spring({ fps: 30, config: { damping: 12, stiffness: 180 } })\n配合 120ms 的清脆 Pop 音效，瞬间拉满节奏感。",
+      tip: "💡 建议停留时长：4 ~ 6 秒（120 ~ 180 帧）"
+    },
+    {
+      num: "02", title: "可视化拆解复杂逻辑",
+      desc: "把抽象概念变成 3 个可触摸的色块或卡片，每讲完一点高亮一个模块，降低理解门槛。",
+      badge: "MOTION SPEC // STAGGER REVEAL",
+      spec: "每张卡片错开 6 帧（200ms）依次弹入，保证视线自然从左向右流动。",
+      tip: "💡 建议停留时长：12 ~ 18 秒（360 ~ 540 帧）"
+    },
+    {
+      num: "03", title: "用一个金句或互动收尾",
+      desc: "结尾抛出可转发的总结金句或互动问题，顺势引导评论区讨论，同时保留口播人像区。",
+      badge: "MOTION SPEC // HIGHLIGHT STAMP",
+      spec: "印章式缩放落位（scale 1.25 → 1.0），强化记忆锚点。",
+      tip: "💡 建议停留时长：6 ~ 8 秒（180 ~ 240 帧）"
+    }
+  ];
+  function setStep(idx, btn) {
+    document.querySelectorAll('.step-pill').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    const s = steps[idx];
+    document.getElementById('st-num').textContent = s.num;
+    document.getElementById('st-title').textContent = s.title;
+    document.getElementById('st-desc').textContent = s.desc;
+    document.getElementById('st-badge').textContent = s.badge;
+    document.getElementById('st-spec').innerHTML = s.spec.replace('\n', '<br/>');
+    document.getElementById('st-tip').textContent = s.tip;
+  }
+
+  function answerQuiz(btn, isCorrect, choice) {
+    document.querySelectorAll('.quiz-btn').forEach(b => b.classList.remove('correct', 'wrong'));
+    btn.classList.add(isCorrect ? 'correct' : 'wrong');
+    document.getElementById('qz-status').textContent = isCorrect ? "🎉 回答正确！" : "🤔 再想想看！";
+    document.getElementById('qz-title').textContent = isCorrect ? "15% 是跨平台黄金安全区" : `选项 ${choice} 容易导致字幕遮挡`;
+    document.getElementById('qz-desc').textContent = isCorrect
+      ? "在 1080p 画布下，底部预留 162px 可以完美避开 B站/YouTube 进度条、双语字幕与移动端底部操作栏。"
+      : "实际发布后平台进度条和字幕往往会遮住底部 10%~15% 画面，提前在 Design System 里固化 padding 最省心！";
+  }
+
+  function showSlide(idx, frame = null) {
+    currentSlide = Math.max(0, Math.min(slides.length - 1, idx));
+    slides.forEach((s, i) => s.classList.toggle('active', i === currentSlide));
+    document.getElementById('slide-counter').textContent = `${String(currentSlide + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
+    const items = slides[currentSlide].querySelectorAll('.anim-item');
+    if (frame !== null) {
+      applyFrameToSlide(currentSlide, frame);
+    } else {
+      items.forEach(el => {
+        el.style.opacity = ''; el.style.transform = ''; el.classList.remove('visible');
+        setTimeout(() => el.classList.add('visible'), 35 + Number(el.dataset.delay || 0) * 14);
+      });
+    }
+  }
+
+  function applyFrameToSlide(slideIdx, frame) {
+    slides[slideIdx].querySelectorAll('.anim-item').forEach(el => {
+      const start = Number(el.dataset.delay || 0);
+      const p = Math.max(0, Math.min(1, (frame - start) / 14));
+      // Overshoot spring approximation for deterministic Remotion frames
+      const c1 = 1.70158, c3 = c1 + 1;
+      const eased = p === 0 ? 0 : p === 1 ? 1 : 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
+      el.style.opacity = Math.min(1, p * 1.4).toFixed(3);
+      el.style.transform = `translateY(${((1 - eased) * 36).toFixed(1)}px) scale(${(0.94 + 0.06 * eased).toFixed(3)})`;
+    });
+    document.getElementById('frame-readout').textContent = `F: ${frame} / 90`;
+  }
+
+  function nextSlide() { showSlide(currentSlide + 1); }
+  function prevSlide() { showSlide(currentSlide - 1); }
+  function toggleSafe() {
+    document.getElementById('safe-overlay').classList.toggle('show');
+    document.getElementById('btn-safe').classList.toggle('on');
+  }
+  function toggleTimeline() {
+    const panel = document.getElementById('timeline-panel');
+    const isOpen = panel.classList.toggle('show');
+    document.getElementById('btn-remotion').classList.toggle('on', isOpen);
+    if (isOpen) applyFrameToSlide(currentSlide, Number(document.getElementById('frame-slider').value));
+  }
+  document.getElementById('frame-slider').addEventListener('input', e => applyFrameToSlide(currentSlide, Number(e.target.value)));
+
+  window.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); nextSlide(); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); prevSlide(); }
+    if (e.key.toLowerCase() === 'g') toggleSafe();
+    if (e.key.toLowerCase() === 'r') toggleTimeline();
+    if (e.key >= '1' && e.key <= '5') showSlide(Number(e.key) - 1);
+  });
+
+  window.__SLIDE_API__ = {
+    setSlide: i => showSlide(i),
+    setFrame: f => { document.body.classList.add('remotion-mode'); applyFrameToSlide(currentSlide, f); },
+    getMeta: () => ({ designSystem: "Kinetic Pop", width: 1920, height: 1080, fps: 30, totalSlides: slides.length })
+  };
+
+  const params = new URLSearchParams(location.search);
+  const initSlide = Number(params.get('slide') || 0);
+  if (params.get('mode') === 'remotion') {
+    document.body.classList.add('remotion-mode');
+    showSlide(initSlide, Number(params.get('frame') || 45));
+  } else {
+    showSlide(initSlide);
+  }
+</script>
+</body>
+</html>

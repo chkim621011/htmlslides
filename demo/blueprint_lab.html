@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Blueprint Lab — HTML Slide Design System Prototype</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --sidebar-w: 248px;
+    --ink: #0f1115;
+    --ink-2: #4b5563;
+    --muted: #9ca3af;
+    --muted-light: #d1d5db;
+    --watermark: #eceef2;
+    --terminal: #1a1b1e;
+    --border: rgba(15, 17, 21, 0.085);
+    --grid-line: rgba(15, 17, 21, 0.036);
+    --green: #16c653;
+    --green-text: #0fa946;
+    --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #141518;
+    color: var(--ink);
+    font-family: var(--font-sans);
+    overflow: hidden;
+    user-select: none;
+  }
+
+  #viewport {
+    width: 100vw; height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  #stage {
+    width: 1920px; height: 1080px;
+    background: var(--bg);
+    position: relative;
+    overflow: hidden;
+    transform-origin: center center;
+    box-shadow: 0 32px 100px rgba(0, 0, 0, 0.45);
+    display: flex;
+  }
+
+  /* Top razor-thin progress bar */
+  #top-progress {
+    position: absolute; top: 0; left: 0; right: 0; height: 4px;
+    background: rgba(15, 17, 21, 0.06); z-index: 60;
+  }
+  #top-progress-fill {
+    height: 100%; width: 20%; background: var(--ink);
+    transition: width 0.45s var(--ease);
+  }
+  body.remotion-mode #top-progress-fill { transition: none !important; }
+
+  /* Persistent Left Sidebar */
+  #sidebar {
+    width: var(--sidebar-w);
+    height: 100%;
+    background: #ffffff;
+    border-right: 1px solid var(--border);
+    padding: 36px 18px 28px 22px;
+    display: flex; flex-direction: column;
+    position: relative; z-index: 20;
+    flex-shrink: 0;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 34px; padding-left: 6px;
+  }
+  .brand-icon {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: var(--ink); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .brand-name {
+    font-size: 28px; font-weight: 800; letter-spacing: -0.03em; color: var(--ink);
+  }
+
+  .nav-tree {
+    flex: 1; display: flex; flex-direction: column; gap: 4px; overflow-y: auto;
+  }
+  .nav-section {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+    color: var(--muted); letter-spacing: 0.08em;
+    margin: 18px 0 6px 10px; text-transform: uppercase;
+  }
+  .nav-section:first-child { margin-top: 4px; }
+  .nav-item {
+    font-size: 14px; font-weight: 500; color: #525866;
+    padding: 8px 12px; border-radius: 8px;
+    cursor: pointer; transition: all 0.2s;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .nav-item:hover { background: #f3f4f6; color: var(--ink); }
+  .nav-item.active {
+    background: var(--ink); color: #ffffff; font-weight: 600;
+  }
+  .nav-item.ghost { color: #9ca3af; font-size: 13px; cursor: default; }
+  .nav-item.ghost:hover { background: transparent; color: #9ca3af; }
+
+  /* Main Blueprint Canvas Area */
+  #main-area {
+    flex: 1; height: 100%; position: relative; overflow: hidden;
+    background-color: #ffffff;
+    background-image:
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    background-size: 64px 64px;
+  }
+
+  /* Subtle SVG crosshair '+' markers at major grid intersections */
+  .crosshair-layer {
+    position: absolute; inset: 0; pointer-events: none; z-index: 1;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cpath d='M128 121v14M121 128h14' stroke='%239ca3af' stroke-opacity='0.45' stroke-width='1.2'/%3E%3C/svg%3E");
+    background-size: 256px 256px;
+  }
+
+  /* Right edge diagonal architectural hatch strip */
+  .right-hatch {
+    position: absolute; top: 0; right: 0; bottom: 0; width: 18px; z-index: 5;
+    pointer-events: none;
+    border-left: 1px solid var(--border);
+    background-image: repeating-linear-gradient(
+      -45deg,
+      rgba(15, 17, 21, 0.045) 0px,
+      rgba(15, 17, 21, 0.045) 2px,
+      transparent 2px,
+      transparent 8px
+    );
+  }
+
+  /* Slides */
+  .slide {
+    position: absolute; inset: 0; z-index: 10;
+    padding: 54px 86px 116px 76px;
+    display: flex; flex-direction: column;
+    opacity: 0; pointer-events: none;
+    transform: translateY(18px);
+    transition: opacity 0.45s var(--ease), transform 0.45s var(--ease);
+  }
+  .slide.active { opacity: 1; pointer-events: auto; transform: translateY(0); }
+  body.remotion-mode .slide, body.remotion-mode .anim-item { transition: none !important; }
+
+  .anim-item {
+    opacity: 0; transform: translateY(20px);
+    transition: opacity 0.45s var(--ease), transform 0.45s var(--ease);
+  }
+  .slide.active .anim-item.visible { opacity: 1; transform: translateY(0); }
+
+  /* Slide Header */
+  .slide-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 36px;
+  }
+  .title-group {
+    display: flex; align-items: center; gap: 16px;
+  }
+  .slide-title {
+    font-size: 46px; font-weight: 800; letter-spacing: -0.025em; color: var(--ink);
+    display: flex; align-items: center; gap: 14px;
+  }
+  .circle-num {
+    width: 44px; height: 44px; border-radius: 50%;
+    border: 3px solid var(--ink);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 24px; font-weight: 800; line-height: 1;
+  }
+  .green-pill {
+    display: inline-flex; align-items: center;
+    background: var(--green); color: #ffffff;
+    font-size: 16px; font-weight: 700; padding: 6px 16px; border-radius: 999px;
+    letter-spacing: 0.02em;
+  }
+  .kicker-right {
+    font-family: var(--font-mono); font-size: 14px; color: var(--muted);
+    letter-spacing: 0.08em; text-transform: uppercase;
+  }
+
+  /* SLIDE 1: Bad vs Good Prompt Comparison (Screenshot 3 style) */
+  .compare-grid {
+    flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; min-height: 0;
+  }
+  .compare-col {
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .col-heading {
+    font-size: 30px; font-weight: 800; margin-bottom: 18px;
+    display: flex; align-items: baseline; gap: 12px;
+  }
+  .col-heading .sub-muted { font-size: 26px; font-weight: 500; color: #9ca3af; }
+  .col-heading .sub-green { font-size: 26px; font-weight: 800; color: var(--green-text); }
+
+  .doc-card {
+    flex: 1; background: #ffffff; border: 1px solid var(--border);
+    border-radius: 18px; padding: 28px 32px;
+    position: relative; overflow-y: auto;
+    box-shadow: 0 8px 30px rgba(15, 17, 21, 0.04);
+  }
+  .doc-card p { font-size: 16.5px; line-height: 1.75; color: #374151; margin-bottom: 14px; }
+  .doc-card h4 { font-size: 18px; font-weight: 700; color: var(--ink); margin: 16px 0 8px 0; }
+  .doc-card ul { padding-left: 20px; margin-bottom: 14px; }
+  .doc-card li { font-size: 16px; line-height: 1.7; color: #374151; margin-bottom: 6px; }
+  .src-chip {
+    display: inline-block; background: #f3f4f6; color: #6b7280;
+    font-size: 12px; padding: 2px 8px; border-radius: 6px; margin-left: 6px;
+  }
+  .mini-table {
+    width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 14.5px;
+  }
+  .mini-table th, .mini-table td {
+    text-align: left; padding: 10px 10px; border-bottom: 1px solid #eef0f3; vertical-align: top; line-height: 1.55;
+  }
+  .mini-table th { color: #6b7280; font-weight: 600; background: #fafafa; }
+  .mini-table td:first-child { font-weight: 700; color: var(--ink); width: 92px; }
+
+  .zoom-btn {
+    position: sticky; bottom: 0; float: right;
+    background: #3f434a; color: #ffffff; border: none;
+    padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+    transition: transform 0.2s, background 0.2s;
+  }
+  .zoom-btn:hover { background: var(--ink); transform: translateY(-2px); }
+
+  /* SLIDE 2: INPUT PROMPT vs OUTPUT MEDIA (Screenshot 1 style) */
+  .io-grid {
+    flex: 1; display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 56px; align-items: start;
+    padding-top: 12px;
+  }
+  .io-label-row {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;
+  }
+  .io-label {
+    font-family: var(--font-mono); font-size: 15px; color: var(--muted);
+    letter-spacing: 0.12em; text-transform: uppercase;
+  }
+  .io-tools { display: flex; gap: 8px; }
+  .mini-btn {
+    background: #f3f4f6; border: 1px solid var(--border); color: var(--ink-2);
+    padding: 5px 12px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    cursor: pointer; font-family: var(--font-sans); transition: all 0.2s;
+  }
+  .mini-btn:hover, .mini-btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  .terminal-card {
+    background: var(--terminal); color: #e5e7eb;
+    border-radius: 20px; padding: 38px 40px; min-height: 620px;
+    font-size: 22px; line-height: 1.85; letter-spacing: 0.01em;
+    box-shadow: 0 20px 50px rgba(15, 17, 21, 0.12);
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .hl-tag { transition: all 0.25s; border-radius: 5px; padding: 1px 4px; }
+  .terminal-card.show-hl .hl-cam { background: rgba(22, 198, 83, 0.28); color: #86efac; }
+  .terminal-card.show-hl .hl-sub { background: rgba(59, 130, 246, 0.28); color: #93c5fd; }
+  .terminal-card.show-hl .hl-env { background: rgba(245, 158, 11, 0.28); color: #fde68a; }
+  .hl-legend {
+    display: flex; gap: 18px; font-size: 14px; font-family: var(--font-mono);
+    color: #9ca3af; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 18px;
+  }
+  .hl-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot-c { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+  .media-stage {
+    width: 440px; height: 620px; border-radius: 20px; overflow: hidden;
+    position: relative; background: #1c1917;
+    box-shadow: 0 24px 60px rgba(15, 17, 21, 0.18);
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .media-scene {
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 24%, #fde68a 0%, #b45309 35%, #451a03 82%, #1c1917 100%);
+    transition: transform 0.6s ease;
+  }
+  .media-stage.playing .media-scene {
+    animation: fisheyeBreath 4s ease-in-out infinite alternate;
+  }
+  @keyframes fisheyeBreath {
+    0% { transform: scale(1.0); }
+    100% { transform: scale(1.09); }
+  }
+  .corridor-frame {
+    position: absolute; inset: 28px 64px 72px 64px;
+    border: 4px solid rgba(254, 243, 199, 0.32); border-radius: 10px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(0,0,0,0.35));
+  }
+  .ai-badge {
+    position: relative; z-index: 2; align-self: flex-start; margin: 18px;
+    padding: 4px 12px; border-radius: 8px;
+    background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.25);
+    color: rgba(255, 255, 255, 0.9); font-size: 13px; backdrop-filter: blur(6px);
+  }
+  .media-controls {
+    position: relative; z-index: 2; padding: 16px 20px;
+    background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.85));
+    color: #fff; display: flex; align-items: center; gap: 14px; font-family: var(--font-mono); font-size: 13px;
+  }
+  .play-btn {
+    width: 32px; height: 32px; border-radius: 50%; border: none;
+    background: #ffffff; color: var(--ink); font-weight: 800; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .scrubber {
+    flex: 1; height: 4px; background: rgba(255,255,255,0.28); border-radius: 99px; overflow: hidden;
+  }
+  .scrubber-fill {
+    height: 100%; width: 32%; background: var(--green); transition: width 0.2s linear;
+  }
+
+  /* SLIDE 3: Interactive L0 -> L5 Prompt Evolution */
+  .level-tabs { display: flex; gap: 12px; margin-bottom: 24px; }
+  .level-tab {
+    padding: 10px 20px; border-radius: 10px; border: 1px solid var(--border);
+    background: #fff; color: var(--ink-2); font-size: 16px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .level-tab.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .evo-grid {
+    flex: 1; display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 36px; min-height: 0;
+  }
+  .score-card {
+    background: #fff; border: 1px solid var(--border); border-radius: 20px;
+    padding: 34px; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .score-big {
+    font-family: var(--font-mono); font-size: 76px; font-weight: 800; color: var(--green-text); line-height: 1;
+  }
+  .checklist { list-style: none; display: flex; flex-direction: column; gap: 14px; margin-top: 24px; }
+  .checklist li {
+    display: flex; align-items: center; gap: 12px; font-size: 18px; color: var(--muted);
+  }
+  .checklist li.done { color: var(--ink); font-weight: 600; }
+  .chk-dot {
+    width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--muted-light);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 12px;
+  }
+  .checklist li.done .chk-dot { background: var(--green); border-color: var(--green); color: #fff; }
+
+  /* SLIDE 4: CHAPTER VIEWFINDER (Screenshot 2 style) */
+  .chapter-stage {
+    flex: 1; position: relative; display: flex; flex-direction: column; justify-content: center;
+    padding: 0 70px;
+  }
+  .vf-corner {
+    position: absolute; width: 28px; height: 28px; border-color: #b4b8c2; border-style: solid;
+    pointer-events: none;
+  }
+  .vf-tl { top: 48px; left: 20px; border-width: 2px 0 0 2px; }
+  .vf-tr { top: 48px; right: 160px; border-width: 2px 2px 0 0; }
+  .vf-bl { bottom: 60px; left: 20px; border-width: 0 0 2px 2px; }
+  .vf-br { bottom: 60px; right: 160px; border-width: 0 2px 2px 0; }
+
+  .chapter-pill {
+    display: inline-block; align-self: flex-start;
+    background: var(--ink); color: #ffffff;
+    font-family: var(--font-mono); font-size: 16px; font-weight: 700;
+    letter-spacing: 0.14em; padding: 10px 24px; border-radius: 999px;
+    margin-bottom: 34px;
+  }
+  .chapter-h1 {
+    font-size: 96px; font-weight: 900; line-height: 1.1; letter-spacing: -0.03em;
+    color: var(--ink); margin-bottom: 32px; position: relative; z-index: 2;
+  }
+  .chapter-sub {
+    font-size: 30px; font-weight: 500; color: #6b7280; position: relative; z-index: 2;
+  }
+  .chapter-watermark {
+    position: absolute; right: 32px; bottom: -20px;
+    font-size: 380px; font-weight: 900; line-height: 0.85;
+    color: var(--watermark); letter-spacing: -0.05em;
+    pointer-events: none; z-index: 1;
+  }
+
+  /* SLIDE 5: System Prompt API / Tool Governance */
+  .sys-grid {
+    flex: 1; display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 36px; min-height: 0;
+  }
+  .rule-box {
+    background: #fff; border: 1px solid var(--border); border-radius: 20px;
+    padding: 32px; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .trace-step {
+    padding: 16px 20px; border-radius: 12px; border: 1px solid var(--border);
+    background: #fafafa; margin-bottom: 14px; font-size: 16px;
+  }
+  .trace-step strong { display: block; margin-bottom: 4px; font-family: var(--font-mono); font-size: 13px; color: var(--green-text); }
+
+  /* Bottom Floating Pagination Pill & Live Telemetry (Screenshot Signature) */
+  #bottom-pager {
+    position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%);
+    z-index: 30; display: flex; align-items: center; gap: 18px;
+    background: rgba(255, 255, 255, 0.9); border: 1px solid var(--border);
+    padding: 8px 18px; border-radius: 999px;
+    box-shadow: 0 4px 16px rgba(15, 17, 21, 0.05);
+    font-family: var(--font-mono); font-size: 14px; color: var(--muted);
+  }
+  #bottom-pager button {
+    background: none; border: none; color: var(--ink-2); font-size: 16px;
+    cursor: pointer; padding: 2px 6px; border-radius: 6px;
+  }
+  #bottom-pager button:hover { background: #f3f4f6; color: var(--ink); }
+
+  #telemetry {
+    position: absolute; bottom: 32px; right: 44px; z-index: 30;
+    font-family: var(--font-mono); font-size: 13px; color: #b4b8c2;
+    letter-spacing: 0.04em; pointer-events: none;
+  }
+
+  /* Lightbox Modal */
+  #lightbox {
+    position: absolute; inset: 0; z-index: 90;
+    background: rgba(15, 17, 21, 0.62); backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center; padding: 70px;
+  }
+  #lightbox.open { display: flex; }
+  .lightbox-panel {
+    width: 1280px; max-height: 880px; background: #ffffff;
+    border-radius: 22px; padding: 40px 48px; overflow-y: auto;
+    box-shadow: 0 32px 90px rgba(0, 0, 0, 0.35);
+    position: relative;
+  }
+  .lb-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding-bottom: 20px; margin-bottom: 24px; border-bottom: 1px solid var(--border);
+  }
+  .lb-close {
+    background: #f3f4f6; border: none; width: 40px; height: 40px; border-radius: 50%;
+    font-size: 20px; cursor: pointer; color: var(--ink);
+  }
+  .lb-close:hover { background: var(--ink); color: #fff; }
+
+  /* Safe Zone Overlay */
+  #safe-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 50; display: none; }
+  #safe-overlay.show { display: block; }
+  .safe-subtitle {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 120px;
+    background: rgba(22, 198, 83, 0.14); border-top: 2px dashed var(--green);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono); color: var(--green-text); font-size: 16px; font-weight: 700;
+  }
+  .safe-pip {
+    position: absolute; right: 44px; bottom: 146px; width: 320px; height: 180px;
+    background: rgba(15, 17, 21, 0.08); border: 2px dashed var(--ink); border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono); color: var(--ink); font-size: 14px; font-weight: 700;
+  }
+
+  /* Floating Utility HUD (Hidden in Remotion Mode) */
+  #hud {
+    position: fixed; top: 14px; right: 18px; z-index: 120;
+    display: flex; gap: 8px; font-family: var(--font-mono);
+  }
+  body.remotion-mode #hud, body.remotion-mode #timeline-panel { display: none !important; }
+  #hud button {
+    background: rgba(15, 17, 21, 0.85); color: #fff; border: 1px solid rgba(255,255,255,0.16);
+    padding: 6px 12px; border-radius: 999px; font-size: 12px; cursor: pointer; font-family: var(--font-mono);
+  }
+  #hud button.on { background: var(--green); color: #fff; border-color: var(--green); }
+  #timeline-panel {
+    position: fixed; top: 54px; right: 18px; z-index: 120;
+    background: #141518; color: #fff; border: 1px solid rgba(255,255,255,0.2);
+    padding: 14px 18px; border-radius: 12px; width: 310px;
+    font-family: var(--font-mono); font-size: 12px; display: none;
+  }
+  #timeline-panel.show { display: block; }
+  #timeline-panel input { width: 100%; margin: 8px 0; accent-color: var(--green); }
+</style>
+</head>
+<body>
+<div id="viewport">
+  <div id="stage">
+    <div id="top-progress"><div id="top-progress-fill"></div></div>
+
+    <!-- LEFT PERSISTENT COURSE SIDEBAR -->
+    <aside id="sidebar">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <circle cx="12" cy="12" r="9"/>
+            <circle cx="9.2" cy="10" r="1" fill="currentColor"/>
+            <circle cx="14.8" cy="10" r="1" fill="currentColor"/>
+            <path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2"/>
+          </svg>
+        </div>
+        <span class="brand-name">Innate</span>
+      </div>
+
+      <nav class="nav-tree">
+        <div class="nav-item ghost">今日安排</div>
+
+        <div class="nav-section">CH01 为什么懂 PE</div>
+        <div class="nav-item active" data-goto="0" onclick="showSlide(0)">烂 vs 好 prompt: 真实输出</div>
+
+        <div class="nav-section">CH02 USER PROMPT</div>
+        <div class="nav-item ghost">User Prompt 是什么</div>
+        <div class="nav-item ghost">文生文 · 结构化版</div>
+        <div class="nav-item ghost">文生图 · 复杂版</div>
+        <div class="nav-item" data-goto="1" onclick="showSlide(1)">文生视频 · 复杂版</div>
+        <div class="nav-item" data-goto="2" onclick="showSlide(2)">五大原则演进 (L0 → L5)</div>
+        <div class="nav-item ghost">官方文档对照</div>
+        <div class="nav-item ghost">课堂练习</div>
+
+        <div class="nav-section">CH03 SYSTEM PROMPT</div>
+        <div class="nav-item" data-goto="3" onclick="showSlide(3)">CH03 SYSTEM PROMPT</div>
+        <div class="nav-item" data-goto="4" onclick="showSlide(4)">应用② API · Tool / Agent</div>
+      </nav>
+    </aside>
+
+    <!-- MAIN WHITEPRINT CANVAS -->
+    <main id="main-area">
+      <div class="crosshair-layer"></div>
+      <div class="right-hatch"></div>
+
+      <!-- SLIDE 1: BAD VS GOOD PROMPT (Matches Screenshot 3) -->
+      <section class="slide active" data-slide="0">
+        <div class="slide-header">
+          <div class="slide-title anim-item" data-delay="0">同一个需求，两个 prompt</div>
+          <div class="kicker-right">同一需求 · 两种结果</div>
+        </div>
+        <div class="compare-grid">
+          <div class="compare-col anim-item" data-delay="8">
+            <div class="col-heading">烂 Prompt <span class="sub-muted">「帮我分析下小红书」</span></div>
+            <div class="doc-card" id="doc-bad">
+              <p>自己的内容种草功能（逛逛、图文笔记、种草频道），如果这些功能做起来，品牌方在小红书投广告的必要性就会下降。<span class="src-chip">21st Century Business Herald</span></p>
+              <p><strong>这是一个致命的逻辑链</strong>：小红书的广告繁荣，反而在加速自己的被替代。</p>
+              <h4>四、内容生态的分化与扩张</h4>
+              <p>2025 年上半年，小红书日均新增笔记数高达 700 万篇，其中二次元、游戏是过去一年增速第一、第二的品类，整体内容发布规模已跻身平台第三、第四名。<span class="src-chip">HuXiu</span></p>
+              <ul>
+                <li><strong>传统优势</strong>：时尚、美妆、美妆 —— 决策周期短，种草效果直接</li>
+                <li><strong>新增亮点</strong>：二次元、游戏、短剧 —— 决策周期长，用户粘性强</li>
+                <li><strong>商业化延伸</strong>：本地生活（点评+团购）、短剧（内容+广告）</li>
+              </ul>
+              <h4>五、搜索战略：真的能抢百度的饭碗吗？</h4>
+              <p>小红书月均搜索渗透率达 70%，但面临商业闭环与站外流失的长期博弈。<span class="src-chip">Qian-gua</span></p>
+              <button class="zoom-btn" onclick="openLightbox('bad')">点击放大 ↗</button>
+            </div>
+          </div>
+
+          <div class="compare-col anim-item" data-delay="16">
+            <div class="col-heading">好 Prompt <span class="sub-green">五条原则全上</span></div>
+            <div class="doc-card" id="doc-good">
+              <table class="mini-table">
+                <thead>
+                  <tr><th>模块</th><th>核心机制</th><th>关键数据与壁垒</th><th>商业化切入点</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>电商闭环平台 (乘风)</td>
+                    <td>一站式完成开店→种草→投放→销售全链路</td>
+                    <td>破千万商家数是去年 4.8 倍；直播窗口固定</td>
+                    <td>投放策略顾问 / GMV 预测模型，帮商家优化 ROI</td>
+                  </tr>
+                  <tr>
+                    <td>专业号 + 品牌主页</td>
+                    <td>企业认证专业号，沉淀粉丝与打卡资产</td>
+                    <td>自然权重略低于个人号，但承载深度信任</td>
+                    <td>品牌主页内容规划 + 粉丝互动增长工具</td>
+                  </tr>
+                  <tr>
+                    <td>聚光投放 + 竞价广告</td>
+                    <td>信息流 + 搜索 + 视频精准人群定向</td>
+                    <td>中小商家 CAC 逐年上升，需精细化出价</td>
+                    <td>投放成本预测与出价优化算法</td>
+                  </tr>
+                </tbody>
+              </table>
+              <h4>核心用户分析与使用场景</h4>
+              <p>月活超 3 亿，95 后占比 50%，00 后占比 35%，一二线城市占比近 90%。<span class="src-chip">Baidu</span><span class="src-chip">CSDN</span></p>
+              <ul>
+                <li><strong>消费决策搜索</strong>：美妆/数码/母婴消费前 80%+ 通过搜索决策</li>
+                <li><strong>种草 → 购买转化</strong>：用户更看重真实性 (75%) 与相关性 (45%)</li>
+              </ul>
+              <button class="zoom-btn" onclick="openLightbox('good')">点击放大 ↗</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 2: TEXT TO VIDEO WORKBENCH (Matches Screenshot 1) -->
+      <section class="slide" data-slide="1">
+        <div class="slide-header">
+          <div class="title-group anim-item" data-delay="0">
+            <div class="slide-title"><span class="circle-num">3</span> 文生视频 · 复杂版</div>
+            <span class="green-pill">镜头/光影拉满</span>
+          </div>
+          <div class="kicker-right">文生视频 · 复杂 PROMPT</div>
+        </div>
+
+        <div class="io-grid">
+          <div class="anim-item" data-delay="10">
+            <div class="io-label-row">
+              <span class="io-label">INPUT · PROMPT</span>
+              <div class="io-tools">
+                <button class="mini-btn active" id="btn-hl" onclick="togglePromptHighlight()">结构高亮</button>
+                <button class="mini-btn" id="btn-copy" onclick="copyPrompt()">复制 Prompt</button>
+              </div>
+            </div>
+            <div class="terminal-card show-hl" id="prompt-terminal">
+              <div id="prompt-text">
+                <span class="hl-tag hl-sub">圣诞老人以站立姿态出现在室内走廊场景里</span>，通过<span class="hl-tag hl-cam">鱼眼镜头呈现独特视角</span>。<span class="hl-tag hl-sub">圣诞老人头上戴着圣诞帽，手里拿着一个毛绒材质做的精美的红色的圣诞礼物盒子，眼神透着温和</span>。<span class="hl-tag hl-env">背景是带黄铜把手的原木色浅色木门，两侧浅色墙面左侧可见电梯控制面板，地面铺浅色大理石，天花板嵌有嵌入式灯光</span>，整体构建出奇幻又具生活气息的画面。<span class="hl-tag hl-cam">圣诞老人向镜头走去，并敲了敲镜头，然后开心的向镜头展示手里的礼物。</span>
+              </div>
+              <div class="hl-legend">
+                <span><i class="dot-c" style="background:#86efac"></i>镜头与运镜</span>
+                <span><i class="dot-c" style="background:#93c5fd"></i>主体与细节</span>
+                <span><i class="dot-c" style="background:#fde68a"></i>环境与光影</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="anim-item" data-delay="20">
+            <div class="io-label-row">
+              <span class="io-label">OUTPUT · 产物</span>
+              <span style="font-family:var(--font-mono); font-size:13px; color:var(--green-text);">9:16 · 5.0s · FISHEYE</span>
+            </div>
+            <div class="media-stage playing" id="media-player">
+              <div class="media-scene"></div>
+              <div class="corridor-frame">
+                <div style="font-size:88px; filter: drop-shadow(0 12px 24px rgba(0,0,0,0.45));">🎅🎁</div>
+                <div style="margin-top:16px; color:#fef3c7; font-size:16px; font-weight:600; letter-spacing:0.06em;">室内电梯走廊 · 鱼眼广角模拟</div>
+              </div>
+              <div class="ai-badge">AI生成</div>
+              <div class="media-controls">
+                <button class="play-btn" id="play-toggle" onclick="togglePlay()">❚❚</button>
+                <span id="time-readout">0:02 / 0:05</span>
+                <div class="scrubber"><div class="scrubber-fill" id="scrubber-fill"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 3: INTERACTIVE L0 -> L5 PROMPT EVOLUTION -->
+      <section class="slide" data-slide="2">
+        <div class="slide-header">
+          <div class="title-group anim-item" data-delay="0">
+            <div class="slide-title">五大原则演进 · 逐步加码</div>
+            <span class="green-pill">可点击切换层级</span>
+          </div>
+          <div class="kicker-right">USER PROMPT · L0 → L5</div>
+        </div>
+
+        <div class="level-tabs anim-item" data-delay="8">
+          <button class="level-tab" onclick="setLevel(0, this)">L0 原始版</button>
+          <button class="level-tab" onclick="setLevel(1, this)">L1 清晰任务</button>
+          <button class="level-tab" onclick="setLevel(2, this)">L2 设置角色</button>
+          <button class="level-tab" onclick="setLevel(3, this)">L3 补充上下文</button>
+          <button class="level-tab active" onclick="setLevel(4, this)">L5 完整格式 + 示例</button>
+        </div>
+
+        <div class="evo-grid anim-item" data-delay="16">
+          <div class="terminal-card" style="min-height:auto; font-size:20px; line-height:1.75;" id="evo-prompt"></div>
+          <div class="score-card">
+            <div>
+              <div class="io-label" style="margin-bottom:14px;">OUTPUT STABILITY INDEX</div>
+              <div class="score-big" id="evo-score">96%</div>
+              <ul class="checklist" id="evo-checks"></ul>
+            </div>
+            <div style="font-size:15px; color:var(--ink-2); padding-top:18px; border-top:1px solid var(--border);" id="evo-note"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 4: CHAPTER VIEWFINDER (Matches Screenshot 2) -->
+      <section class="slide" data-slide="3">
+        <div class="slide-header" style="margin-bottom:0;">
+          <div class="kicker-right">CHAPTER 03</div>
+          <div class="kicker-right">SYSTEM PROMPT · 把规则固化</div>
+        </div>
+
+        <div class="chapter-stage">
+          <div class="vf-corner vf-tl"></div>
+          <div class="vf-corner vf-tr"></div>
+          <div class="vf-corner vf-bl"></div>
+          <div class="vf-corner vf-br"></div>
+
+          <div class="chapter-pill anim-item" data-delay="0">CHAPTER 03</div>
+          <div class="chapter-h1 anim-item" data-delay="10">System Prompt<br/>把规则固化</div>
+          <div class="chapter-sub anim-item" data-delay="20">从「一次性需求」升级到「可复用、可控、可治理的能力」</div>
+
+          <div class="chapter-watermark anim-item" data-delay="14">03</div>
+        </div>
+      </section>
+
+      <!-- SLIDE 5: SYSTEM PROMPT -> API / TOOL / AGENT -->
+      <section class="slide" data-slide="4">
+        <div class="slide-header">
+          <div class="title-group anim-item" data-delay="0">
+            <div class="slide-title">应用② API · Tool · Agent 规则固化</div>
+            <span class="green-pill">生产级可治理</span>
+          </div>
+          <div class="kicker-right">SYSTEM PROMPT · ARCHITECTURE</div>
+        </div>
+
+        <div class="sys-grid">
+          <div class="terminal-card anim-item" data-delay="10" style="min-height:auto; font-family:var(--font-mono); font-size:17px; line-height:1.7;">
+<pre style="white-space:pre-wrap; font-family:inherit;"><span style="color:#86efac">// system_prompt.json</span>
+{
+  "role": "Brand_Analytics_Agent",
+  "constraints": [
+    "所有数据结论必须附带来源字段",
+    "禁止编造未检索到的季度营收数字",
+    "输出必须严格符合 ReportSchema v2"
+  ],
+  "tools": ["search_web", "query_cohort_sql"],
+  "fallback": "当置信度 &lt; 0.7 时触发人工复核"
+}</pre>
+          </div>
+          <div class="rule-box anim-item" data-delay="18">
+            <div>
+              <div class="io-label" style="margin-bottom:18px;">EXECUTION GOVERNANCE TRACE</div>
+              <div class="trace-step"><strong>01 · INTENT LOCK</strong>锁定分析框架与禁止事项，避免多轮对话漂移。</div>
+              <div class="trace-step"><strong>02 · TOOL CALLING</strong>自动调用 <code>query_cohort_sql</code> 拉取真实业务表。</div>
+              <div class="trace-step"><strong>03 · SCHEMA VALIDATION</strong>输出 JSON 校验通过，直接渲染为前端交互卡片或 Remotion 视频帧。</div>
+            </div>
+            <div style="font-family:var(--font-mono); font-size:13px; color:var(--muted);">
+              TIP: 按 G 键检查视频字幕安全区 · 按 R 键切换 Remotion 帧模拟器
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BOTTOM PAGER & LIVE TELEMETRY -->
+      <div id="bottom-pager">
+        <button onclick="prevSlide()">‹</button>
+        <span id="pager-text">1 / 5</span>
+        <button onclick="nextSlide()">›</button>
+      </div>
+      <div id="telemetry">x:0468 y:3814 · fps:120 · θ:0.2°</div>
+
+      <!-- LIGHTBOX MODAL -->
+      <div id="lightbox" onclick="if(event.target===this) closeLightbox()">
+        <div class="lightbox-panel">
+          <div class="lb-head">
+            <h3 id="lb-title" style="font-size:28px; font-weight:800;"></h3>
+            <button class="lb-close" onclick="closeLightbox()">×</button>
+          </div>
+          <div id="lb-body" style="font-size:18px; line-height:1.8;"></div>
+        </div>
+      </div>
+
+      <!-- SAFE ZONE OVERLAY -->
+      <div id="safe-overlay">
+        <div class="safe-pip">PiP WEBCAM ZONE (320×180)</div>
+        <div class="safe-subtitle">SUBTITLE SAFE ZONE (BOTTOM 120px)</div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- FLOATING UTILITY HUD -->
+<div id="hud">
+  <button id="btn-safe" onclick="toggleSafe()">Safe Zone (G)</button>
+  <button id="btn-remotion" onclick="toggleTimeline()">Remotion Frame (R)</button>
+</div>
+<div id="timeline-panel">
+  <div style="display:flex; justify-content:space-between; color:var(--green); margin-bottom:6px;">
+    <span>REMOTION FRAME SIMULATOR</span>
+    <span id="frame-readout">F: 0 / 90</span>
+  </div>
+  <input type="range" id="frame-slider" min="0" max="90" value="45" />
+  <div style="color:#9ca3af; font-size:11px;">URL API: ?mode=remotion&slide=3&frame=30</div>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const navItems = Array.from(document.querySelectorAll('.nav-item[data-goto]'));
+  let currentSlide = 0;
+
+  function resizeStage() {
+    const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    document.getElementById('stage').style.transform = `scale(${scale})`;
+  }
+  window.addEventListener('resize', resizeStage);
+  resizeStage();
+
+  // Live Telemetry (Interactive mouse tracking)
+  let lastX = 468;
+  document.getElementById('stage').addEventListener('mousemove', (e) => {
+    if (document.body.classList.contains('remotion-mode')) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = Math.round(((e.clientX - rect.left) / rect.width) * 1920);
+    const y = Math.round(((e.clientY - rect.top) / rect.height) * 1080);
+    const theta = Math.max(-9.9, Math.min(9.9, (x - lastX) * 0.08)).toFixed(1);
+    lastX = x;
+    document.getElementById('telemetry').textContent =
+      `x:${String(x).padStart(4, '0')} y:${String(y).padStart(4, '0')} · fps:120 · θ:${theta}°`;
+  });
+
+  // Slide 1 Lightbox
+  function openLightbox(which) {
+    const title = which === 'bad'
+      ? '烂 Prompt 真实输出：「帮我分析下小红书」'
+      : '好 Prompt 真实输出：五条原则全上（结构化决策表）';
+    const content = document.getElementById(which === 'bad' ? 'doc-bad' : 'doc-good').cloneNode(true);
+    const btn = content.querySelector('.zoom-btn');
+    if (btn) btn.remove();
+    document.getElementById('lb-title').textContent = title;
+    document.getElementById('lb-body').innerHTML = content.innerHTML;
+    document.getElementById('lightbox').classList.add('open');
+  }
+  function closeLightbox() {
+    document.getElementById('lightbox').classList.remove('open');
+  }
+
+  // Slide 2 Prompt Highlight & Video Mock Player
+  function togglePromptHighlight() {
+    const card = document.getElementById('prompt-terminal');
+    const on = card.classList.toggle('show-hl');
+    document.getElementById('btn-hl').classList.toggle('active', on);
+  }
+  function copyPrompt() {
+    const text = document.getElementById('prompt-text').innerText.trim();
+    navigator.clipboard?.writeText(text);
+    const btn = document.getElementById('btn-copy');
+    btn.textContent = '已复制 ✓';
+    setTimeout(() => btn.textContent = '复制 Prompt', 1500);
+  }
+  let isPlaying = true, simSec = 1.6;
+  function togglePlay() {
+    isPlaying = !isPlaying;
+    document.getElementById('media-player').classList.toggle('playing', isPlaying);
+    document.getElementById('play-toggle').textContent = isPlaying ? '❚❚' : '▶';
+  }
+  setInterval(() => {
+    if (!isPlaying || document.body.classList.contains('remotion-mode')) return;
+    simSec = (simSec + 0.1) % 5.0;
+    document.getElementById('scrubber-fill').style.width = `${(simSec / 5) * 100}%`;
+    document.getElementById('time-readout').textContent = `0:0${Math.floor(simSec)} / 0:05`;
+  }, 100);
+
+  // Slide 3 L0 -> L5 Interactive Stepper
+  const levels = [
+    {
+      prompt: "帮我分析下小红书。",
+      score: "24%",
+      done: 0,
+      note: "缺少视角、目标与格式约束，模型只能泛泛输出百科式长文。"
+    },
+    {
+      prompt: "【任务】分析小红书的商业化变现路径，重点评估电商闭环、专业号与聚光投放三大业务。",
+      score: "48%",
+      done: 1,
+      note: "明确了分析范围，输出开始聚焦，但缺乏决策视角。"
+    },
+    {
+      prompt: "【角色】你是一位专注消费互联网与内容电商的资深商业分析师。\n【任务】拆解小红书三大商业化模块的增长逻辑与商家痛点。",
+      score: "66%",
+      done: 2,
+      note: "角色设定激活了行业术语与商业因果推理深度。"
+    },
+    {
+      prompt: "【角色】消费互联网资深商业分析师\n【背景】面向准备入局小红书的 SaaS 创业团队，寻找高付费意愿的切入工具。\n【任务】拆解三大商业化模块与对应工具机会。",
+      score: "82%",
+      done: 3,
+      note: "补充受众与业务上下文，结论开始直接服务于落地决策。"
+    },
+    {
+      prompt: "【角色】消费互联网资深商业分析师\n【背景】面向准备入局小红书的 SaaS 创业团队。\n【任务】输出「模块 / 核心机制 / 关键数据 / 商业切入点」四维对比表。\n【格式】使用 Markdown 表格 + 3 条核心用户洞察，所有数据标注来源。\n【示例】电商闭环(乘风) | 一站式投放 | 破千万商家 4.8x | GMV 预测工具",
+      score: "96%",
+      done: 5,
+      note: "五条原则全上：结构稳定、可直接复用为团队周报与演示稿资产。"
+    }
+  ];
+  const checkLabels = ["清晰任务边界", "专业角色设定", "业务上下文补充", "严格输出格式限制", "给出 Few-Shot 示例"];
+  function setLevel(idx, btn) {
+    document.querySelectorAll('.level-tab').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    const l = levels[idx];
+    document.getElementById('evo-prompt').innerHTML = l.prompt.replace(/\n/g, '<br/><br/>');
+    document.getElementById('evo-score').textContent = l.score;
+    document.getElementById('evo-note').textContent = l.note;
+    document.getElementById('evo-checks').innerHTML = checkLabels.map((txt, i) => {
+      const ok = i < l.done;
+      return `<li class="${ok ? 'done' : ''}"><span class="chk-dot">${ok ? '✓' : ''}</span>${txt}</li>`;
+    }).join('');
+  }
+  setLevel(4, document.querySelector('.level-tab.active'));
+
+  // Slide Navigation & Remotion Deterministic Engine
+  function showSlide(idx, frame = null) {
+    closeLightbox();
+    currentSlide = Math.max(0, Math.min(slides.length - 1, idx));
+    slides.forEach((s, i) => s.classList.toggle('active', i === currentSlide));
+    navItems.forEach(item => item.classList.toggle('active', Number(item.dataset.goto) === currentSlide));
+    document.getElementById('pager-text').textContent = `${currentSlide + 1} / ${slides.length}`;
+    document.getElementById('top-progress-fill').style.width = `${((currentSlide + 1) / slides.length) * 100}%`;
+
+    const items = slides[currentSlide].querySelectorAll('.anim-item');
+    if (frame !== null) {
+      applyFrameToSlide(currentSlide, frame);
+    } else {
+      items.forEach(el => {
+        el.style.opacity = ''; el.style.transform = ''; el.classList.remove('visible');
+        setTimeout(() => el.classList.add('visible'), 35 + Number(el.dataset.delay || 0) * 14);
+      });
+    }
+  }
+
+  function applyFrameToSlide(slideIdx, frame) {
+    slides[slideIdx].querySelectorAll('.anim-item').forEach(el => {
+      const start = Number(el.dataset.delay || 0);
+      const p = Math.max(0, Math.min(1, (frame - start) / 14));
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.style.opacity = eased.toFixed(3);
+      el.style.transform = `translateY(${((1 - eased) * 20).toFixed(1)}px)`;
+    });
+    // Deterministic telemetry readout in Remotion mode
+    const tx = String(420 + frame * 12).padStart(4, '0');
+    const ty = String(720 + Math.round(Math.sin(frame / 10) * 80)).padStart(4, '0');
+    document.getElementById('telemetry').textContent = `x:${tx} y:${ty} · fps:30 · frame:${frame}`;
+    document.getElementById('frame-readout').textContent = `F: ${frame} / 90`;
+  }
+
+  function nextSlide() { showSlide(currentSlide + 1); }
+  function prevSlide() { showSlide(currentSlide - 1); }
+  function toggleSafe() {
+    document.getElementById('safe-overlay').classList.toggle('show');
+    document.getElementById('btn-safe').classList.toggle('on');
+  }
+  function toggleTimeline() {
+    const panel = document.getElementById('timeline-panel');
+    const isOpen = panel.classList.toggle('show');
+    document.getElementById('btn-remotion').classList.toggle('on', isOpen);
+    if (isOpen) applyFrameToSlide(currentSlide, Number(document.getElementById('frame-slider').value));
+  }
+  document.getElementById('frame-slider').addEventListener('input', e => applyFrameToSlide(currentSlide, Number(e.target.value)));
+
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeLightbox();
+    if (document.getElementById('lightbox').classList.contains('open')) return;
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); nextSlide(); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); prevSlide(); }
+    if (e.key.toLowerCase() === 'g') toggleSafe();
+    if (e.key.toLowerCase() === 'r') toggleTimeline();
+    if (e.key >= '1' && e.key <= '5') showSlide(Number(e.key) - 1);
+  });
+
+  window.__SLIDE_API__ = {
+    setSlide: i => showSlide(i),
+    setFrame: f => { document.body.classList.add('remotion-mode'); applyFrameToSlide(currentSlide, f); },
+    getMeta: () => ({ designSystem: "Blueprint Lab", width: 1920, height: 1080, fps: 30, totalSlides: slides.length })
+  };
+
+  const params = new URLSearchParams(location.search);
+  const initSlide = Number(params.get('slide') || 0);
+  if (params.get('mode') === 'remotion') {
+    document.body.classList.add('remotion-mode');
+    showSlide(initSlide, Number(params.get('frame') || 45));
+  } else {
+    showSlide(initSlide);
+  }
+</script>
+</body>
+</html>

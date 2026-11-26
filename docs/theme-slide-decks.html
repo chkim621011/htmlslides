@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Theme Slide Decks</title>
+<link rel="stylesheet" href="htmlplan.css">
+<script src="htmlplan.js" defer></script>
+<style data-mock-shared>
+  .deck { font: 14px/1.4 Georgia, "Iowan Old Style", serif; color: #1c1b19; background: #f6f3ec; }
+  .deck .k { font: 650 11px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: .14em; color: #4d6428; }
+  .deck h2 { font-size: 26px; line-height: 1.05; margin: 8px 0 0; letter-spacing: -.03em; }
+  .deck .sub { margin-top: 8px; color: #5c584e; }
+  .chrome { font: 13px/1.35 ui-sans-serif, system-ui, sans-serif; color: #f4f1ea; background: #141714; border: 1px solid #2c312c; border-radius: 12px; overflow: hidden; }
+  .chrome .top { height: 4px; background: #2a2e2a; }
+  .chrome .top i { display: block; height: 100%; background: #d6f25c; }
+  .chrome .meta { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; color: #d6f25c; font-variant-numeric: tabular-nums; border-bottom: 1px solid #2c312c; }
+  .chrome .cols { display: grid; grid-template-columns: 168px 1fr; min-height: 250px; }
+  .chrome nav { border-right: 1px solid #2c312c; padding: 10px 8px; }
+  .chrome .sec { font-size: 10px; letter-spacing: .12em; color: #8b9188; margin: 8px 6px 4px; }
+  .chrome button { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: #d5d8d0; padding: 6px 8px; border-radius: 6px; font: inherit; }
+  .chrome button.on { background: #d6f25c; color: #17200c; font-weight: 650; }
+  .chrome .stage { background: #1c211c; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .slide { width: 100%; aspect-ratio: 16/9; background: #f6f3ec; color: #1c1b19; padding: 18px 20px; box-sizing: border-box; }
+  .bars { display: flex; align-items: flex-end; gap: 12px; height: 110px; margin-top: 16px; }
+  .bars i { display: block; width: 42px; background: #4d6428; }
+  .beats { display: flex; gap: 8px; margin-bottom: 14px; }
+  .beats span { font: 600 12px/1 ui-sans-serif, system-ui, sans-serif; padding: 6px 8px; border-radius: 99px; background: #e7e2d6; color: #5c584e; }
+  .beats .now { background: #1c1b19; color: #f6f3ec; }
+  .play { display: flex; align-items: center; gap: 8px; margin-top: 12px; font: 12px/1 ui-sans-serif, system-ui, sans-serif; color: #5c584e; }
+  .play b { width: 22px; height: 22px; border-radius: 50%; background: #1c1b19; color: #f6f3ec; display: grid; place-items: center; }
+  .scrub { flex: 1; height: 4px; background: #e4e0d4; border-radius: 99px; }
+  .scrub i { display: block; width: 35%; height: 100%; background: #4d6428; }
+</style>
+<body>
+
+<header>
+  <h1>Theme Slide Decks on Vercel</h1>
+  <doc-changes new="19"></doc-changes>
+  <details class="thread"><summary>Why · 1 request</summary>
+    <doc-quote via="prompt" from="the user">我想开发一个html格式的slide，可以按照不同主题创建演示稿，后续我想部署到类似vercel，每个主题可以通过域名访问。演示界面分为左右结果，左边是目录结构，右边是主题内容展示区。页面顶部有个进度条，可以知道当前进度。演示稿最好支持多种template，能够支持多种内容的结果化表达和可视化表达，支持remotion动画，也支持一些简单的交互最好。帮我输出一个方案。</doc-quote>
+  </details>
+</header>
+
+<main>
+<doc-plan>
+
+<doc-claim>
+  <p>A host name opens one theme deck.</p>
+  <doc-mock frame="browser" url="https://launch.slides.app" w="440" caption="This host loads the Launch deck.">
+    <template>
+      <div class="deck slide">
+        <div class="k" data-ref="host">LAUNCH.SLIDES.APP</div>
+        <h2>Ship it</h2>
+        <p class="sub">One deck for this domain.</p>
+      </div>
+    </template>
+    <doc-pin ref="host" title="Host picks the deck">The same app serves every theme.</doc-pin>
+  </doc-mock>
+  <doc-ask id="hosts">
+    <p>Where does a domain attach?</p>
+    <label><input type="radio" name="hosts" value="one" checked> One Vercel project and a host map</label>
+    <label><input type="radio" name="hosts" value="many"> One project for each theme <small>claim 1.1 goes</small></label>
+  </doc-ask>
+  <div data-if="hosts=many"><doc-note tone="warn">Then claim 1.1 goes. Each theme is one project.</doc-note></div>
+  <doc-note>You add each domain on the Vercel project. The host map must use the same name.</doc-note>
+
+  <doc-claim>
+    <p>middleware rewrites the host to one theme path.</p>
+    <doc-calls title="Open a deck" caption="middleware holds names only. The page loads the deck.">
+<script type="text/plain">
++ middleware(req)                              @ middleware.ts:5
++   id = hosts[name]                           @ middleware.ts:8
++   rewrite(url)                               @ middleware.ts:12
++ ThemePage({ theme })                         @ app/t/[theme]/page.tsx:1
++   **loadDeck**(theme)                        @ lib/registry.ts:5
+</script>
+    </doc-calls>
+    <doc-claim at="middleware.ts:8">
+      <p><b>middleware.ts:8</b> · hosts[name]</p>
+      <doc-code title="middleware.ts · sketch" lang="ts">
+<script type="text/plain">
+const hosts: Record<string, string> = {
+  "launch.slides.app": "demo",
+}
+
+export function middleware(req: NextRequest) {
+  const host = req.headers.get("host") ?? ""
+  const name = host.split(":")[0]
+  const id = hosts[name]
+  if (!id) return NextResponse.next()
+  const url = req.nextUrl.clone()
+  url.pathname = "/t/" + id
+  return NextResponse.rewrite(url)
+}
+</script>
+      </doc-code>
+    </doc-claim>
+    <doc-claim at="lib/registry.ts:5">
+      <p><b>registry.ts:5</b> · loadDeck()</p>
+      <doc-code title="registry.ts · sketch" lang="ts" start="1">
+<script type="text/plain">
+const loaders = {
+  demo: () => import("../themes/demo/deck"),
+}
+
+export async function loadDeck(id: string) {
+  const load = loaders[id as keyof typeof loaders]
+  if (!load) throw new Error("Unknown theme: " + id)
+  const mod = await load()
+  return parseDeck(mod.deck)
+}
+</script>
+      </doc-code>
+    </doc-claim>
+  </doc-claim>
+
+  <doc-claim>
+    <p>The path /t/demo opens the deck with no DNS.</p>
+    <doc-code title="app/t/[theme]/page.tsx · sketch" lang="tsx">
+<script type="text/plain">
+export default async function ThemePage({
+  params,
+}: {
+  params: Promise<{ theme: string }>
+}) {
+  const { theme } = await params
+  const deck = await loadDeck(theme)
+  return <Shell deck={deck} />
+}
+</script>
+    </doc-code>
+  </doc-claim>
+
+  <doc-claim>
+    <p>Nineteen new files hold the shell and the themes.</p>
+    <doc-tree caption="app/page.tsx lists themes when the host is unknown.">
+<script type="text/plain">
++ package.json          # next, react, remotion, zod
++ next.config.ts
++ middleware.ts         # host map and rewrite
+app/
+  + layout.tsx
+  + page.tsx            # lists themes for an unknown host
+  + globals.css
+  + t/[theme]/page.tsx
+lib/
+  + deck.ts
+  + registry.ts
+components/
+  + Shell.tsx
+  + Outline.tsx
+  + Stage.tsx
+  + ProgressBar.tsx
+templates/
+  + index.tsx
+  + Steps.tsx
+  + RemotionSlide.tsx
+themes/demo/
+  + deck.ts
+  scenes/
+    + Intro.tsx
+remotion/
+  + Root.tsx            # studio only
+</script>
+    </doc-tree>
+  </doc-claim>
+</doc-claim>
+
+<doc-claim>
+  <p>The stage shows the outline, the slide, and progress.</p>
+  <doc-mock frame="none" w="860" thumbnail caption="One index drives the bar, the list, and the slide.">
+    <template>
+      <div class="chrome">
+        <div class="top" data-ref="bar"><i style="width:33%"></i></div>
+        <div class="meta"><span>Launch</span><span>2 / 6</span></div>
+        <div class="cols">
+          <nav data-ref="list">
+            <div class="sec">OPEN</div>
+            <button>Cover</button>
+            <button class="on">Why now</button>
+            <div class="sec">PLAN</div>
+            <button>Three moves</button>
+            <button>The ask</button>
+          </nav>
+          <div class="stage" data-ref="stage">
+            <div class="slide deck">
+              <div class="k">02 — WHY NOW</div>
+              <h2>One place for the story.</h2>
+              <p class="sub">The list, the bar, and this frame share one index.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+    <doc-pin ref="bar" anchor="tl" title="Progress at the top">The fill is (index + 1) / count.</doc-pin>
+    <doc-pin ref="stage" anchor="r" title="One slide">The frame is 16:9.</doc-pin>
+  </doc-mock>
+
+  <doc-claim>
+    <p>The left list uses the section titles.</p>
+    <doc-mock frame="none" w="280" caption="A section label groups the slides under it.">
+      <template>
+        <div class="chrome" style="border-radius:10px">
+          <nav style="padding:12px">
+            <div class="sec">OPEN</div>
+            <button>Cover</button>
+            <button class="on" data-ref="cur">Why now</button>
+            <div class="sec">PLAN</div>
+            <button>Three moves</button>
+          </nav>
+        </div>
+      </template>
+      <doc-pin ref="cur" anchor="r" title="Current slide">aria-current marks this row.</doc-pin>
+    </doc-mock>
+  </doc-claim>
+
+  <doc-claim>
+    <p>The bar uses the slide index and the count.</p>
+    <doc-code title="ProgressBar.tsx · sketch" lang="tsx">
+<script type="text/plain">
+export function ProgressBar({ index, count }: { index: number; count: number }) {
+  const ratio = count === 0 ? 0 : (index + 1) / count
+  return (
+    <div className="track">
+      <div className="fill" style={{ width: ratio * 100 + "%" }} />
+      <span>{index + 1} / {count}</span>
+    </div>
+  )
+}
+</script>
+    </doc-code>
+    <doc-ask id="unit">
+      <p>What does the bar count?</p>
+      <label><input type="radio" name="unit" value="slide" checked> One step for each slide</label>
+      <label><input type="radio" name="unit" value="beat"> One step for each beat <small>claim 5.2 goes</small></label>
+    </doc-ask>
+    <div data-if="unit=beat"><doc-note tone="warn">Then claim 5.2 goes. The shell owns each beat.</doc-note></div>
+  </doc-claim>
+
+  <doc-claim>
+    <p>Keys and a list click set the same index.</p>
+    <doc-calls title="Move" caption="Both paths call setIndex. The index stays inside the deck.">
+<script type="text/plain">
++ <**Shell**/>                                 @ components/Shell.tsx:12
++   onKeyDown(e)                               @ components/Shell.tsx:28
++   <Outline onSelect={setIndex}/>             @ components/Outline.tsx:18
++   <ProgressBar index={index} count={n}/>     @ components/ProgressBar.tsx:6
+</script>
+    </doc-calls>
+    <doc-claim at="components/Shell.tsx:28">
+      <p><b>Shell.tsx:28</b> · onKeyDown()</p>
+      <doc-code title="Shell.tsx · sketch" lang="ts" start="28">
+<script type="text/plain">
+function onKeyDown(e: KeyboardEvent) {
+  if (e.key === "ArrowRight") setIndex((i) => Math.min(i + 1, count - 1))
+  if (e.key === "ArrowLeft") setIndex((i) => Math.max(i - 1, 0))
+}
+</script>
+      </doc-code>
+    </doc-claim>
+  </doc-claim>
+</doc-claim>
+
+<doc-claim>
+  <p>Each slide uses one template and typed props.</p>
+  <doc-mock frame="none" w="420" caption="A chart template draws bars from slide props.">
+    <template>
+      <div class="deck" style="padding:22px 24px;border:1px solid #e4e0d4;border-radius:12px">
+        <div class="k" data-ref="tpl">TEMPLATE · CHART</div>
+        <h2>Three numbers</h2>
+        <div class="bars">
+          <i style="height:42%"></i>
+          <i style="height:86%"></i>
+          <i style="height:60%"></i>
+        </div>
+      </div>
+    </template>
+    <doc-pin ref="tpl" title="One template id">Props hold the numbers. The template draws them.</doc-pin>
+  </doc-mock>
+  <doc-ask id="author">
+    <p>What file holds a deck?</p>
+    <label><input type="radio" name="author" value="ts" checked> A TypeScript module</label>
+    <label><input type="radio" name="author" value="json"> A JSON file <small>claim 3.2 changes</small></label>
+  </doc-ask>
+  <div data-if="author=json"><doc-note tone="warn">Then claim 3.2 changes. A scene is a string id.</doc-note></div>
+
+  <doc-claim>
+    <p>Stage renders the template for the slide.</p>
+    <doc-calls title="Render" caption="Seven ids. Stage does not know the slide body.">
+<script type="text/plain">
++ <**Stage** slide={slide}/>                   @ components/Stage.tsx:4
++   View = templates[slide.template]           @ templates/index.tsx:1
++   <View {...slide.props}/>                   @ components/Stage.tsx:6
+</script>
+    </doc-calls>
+    <doc-claim at="templates/index.tsx:1">
+      <p><b>index.tsx:1</b> · templates</p>
+      <doc-code title="templates/index.tsx · sketch" lang="ts">
+<script type="text/plain">
+export const templates = {
+  title: Title,
+  bullets: Bullets,
+  split: Split,
+  chart: Chart,
+  quote: Quote,
+  steps: Steps,
+  remotion: RemotionSlide,
+} as const
+</script>
+      </doc-code>
+    </doc-claim>
+  </doc-claim>
+
+  <doc-claim>
+    <p>A theme file exports one Deck.</p>
+    <doc-code title="themes/demo/deck.ts · sketch" lang="ts">
+<script type="text/plain">
+export const deck: Deck = {
+  id: "demo",
+  title: "Launch",
+  hosts: ["launch.slides.app"],
+  sections: [{
+    id: "open",
+    title: "Open",
+    slides: [{
+      id: "cover",
+      title: "Cover",
+      template: "title",
+      props: { kicker: "2026", headline: "Ship it" },
+    }],
+  }],
+}
+</script>
+    </doc-code>
+  </doc-claim>
+
+  <doc-claim>
+    <p>parseDeck rejects an unknown template id.</p>
+    <doc-code title="lib/deck.ts · sketch" lang="ts">
+<script type="text/plain">
+export function parseDeck(input: unknown): Deck {
+  const result = deckSchema.safeParse(input)
+  if (!result.success) {
+    throw new Error(result.error.issues[0].message)
+  }
+  return result.data
+}
+</script>
+    </doc-code>
+    <doc-ask id="props">
+      <p>Does parseDeck check props?</p>
+      <label><input type="radio" name="props" value="loose" checked> No. Each template reads its props.</label>
+      <label><input type="radio" name="props" value="strict"> Yes. One schema for each template. <small>seven prop shapes</small></label>
+    </doc-ask>
+    <div data-if="props=loose"><doc-note>A bad prop shows an empty slide. The template must guard its props.</doc-note></div>
+    <div data-if="props=strict"><doc-note>Then each template id gets a Zod object for its props.</doc-note></div>
+  </doc-claim>
+</doc-claim>
+
+<doc-claim>
+  <p>A Remotion scene plays inside the slide frame.</p>
+  <doc-mock frame="none" w="440" caption="Player runs the scene in the page. It is not a video file.">
+    <template>
+      <div class="deck" style="padding:18px 20px;border:1px solid #e4e0d4;border-radius:12px">
+        <div class="k">TEMPLATE · REMOTION</div>
+        <h2>Intro</h2>
+        <div class="slide" data-ref="frame" style="margin-top:12px;background:#1c1b19;color:#f6f3ec;display:flex;align-items:flex-end">
+          <div>Ship it</div>
+        </div>
+        <div class="play"><b>▶</b><div class="scrub"><i></i></div><span>00:02</span></div>
+      </div>
+    </template>
+  </doc-mock>
+  <doc-ask id="play">
+    <p>How does a scene play?</p>
+    <label><input type="radio" name="play" value="player" checked> Player in the page</label>
+    <label><input type="radio" name="play" value="mp4"> An MP4 file <small>claim 4.1 changes</small></label>
+  </doc-ask>
+  <div data-if="play=mp4"><doc-note tone="warn">Then claim 4.1 mounts a video element. You render the MP4 from Root.tsx.</doc-note></div>
+  <doc-note tone="warn">Player adds a large script. The first load takes more time.</doc-note>
+
+  <doc-claim>
+    <p>RemotionSlide mounts Player with the scene.</p>
+    <doc-code title="RemotionSlide.tsx · sketch" lang="tsx">
+<script type="text/plain">
+export function RemotionSlide({ scene, duration }: { scene: string; duration: number }) {
+  const Comp = scenes[scene]
+  return (
+    <Player
+      component={Comp}
+      durationInFrames={duration}
+      fps={30}
+      compositionWidth={1280}
+      compositionHeight={720}
+      style={{ width: "100%" }}
+      controls
+    />
+  )
+}
+</script>
+    </doc-code>
+  </doc-claim>
+
+  <doc-claim>
+    <p>The scene is a Remotion composition in the theme.</p>
+    <doc-code title="themes/demo/scenes/Intro.tsx · sketch" lang="tsx">
+<script type="text/plain">
+export const Intro: React.FC = () => {
+  const frame = useCurrentFrame()
+  const opacity = interpolate(frame, [0, 20], [0, 1], {
+    extrapolateRight: "clamp",
+  })
+  return (
+    <AbsoluteFill style={{ opacity }}>
+      <h1>Ship it</h1>
+    </AbsoluteFill>
+  )
+}
+</script>
+    </doc-code>
+  </doc-claim>
+
+  <doc-claim>
+    <p>next.config.ts transpiles the Remotion packages.</p>
+    <doc-code title="next.config.ts · sketch" lang="ts">
+<script type="text/plain">
+const nextConfig = {
+  transpilePackages: ["remotion", "@remotion/player"],
+}
+export default nextConfig
+</script>
+    </doc-code>
+  </doc-claim>
+</doc-claim>
+
+<doc-claim>
+  <p>A click in a slide can show the next beat.</p>
+  <doc-mock frame="none" w="420" caption="A beat stays inside the slide. The bar does not move.">
+    <template>
+      <div class="deck" style="padding:22px 24px;border:1px solid #e4e0d4;border-radius:12px">
+        <div class="k">TEMPLATE · STEPS</div>
+        <div class="beats" data-ref="beats">
+          <span>1 Plan</span>
+          <span class="now">2 Build</span>
+          <span>3 Ship</span>
+        </div>
+        <h2>Build the shell first.</h2>
+        <p class="sub">Click moves the beat. The slide index stays.</p>
+      </div>
+    </template>
+    <doc-pin ref="beats" title="Beat 2 of 3">The shell index is still this slide.</doc-pin>
+  </doc-mock>
+
+  <doc-claim>
+    <p>Steps keeps the beat index in the slide.</p>
+    <doc-code title="Steps.tsx · sketch" lang="tsx">
+<script type="text/plain">
+export function Steps({ beats }: { beats: string[] }) {
+  const [beat, setBeat] = useState(0)
+  const next = () => setBeat((n) => Math.min(n + 1, beats.length - 1))
+  return <button onClick={next}>{beats[beat]}</button>
+}
+</script>
+    </doc-code>
+  </doc-claim>
+
+  <doc-claim>
+    <p>The shell index changes only on a new slide.</p>
+    <doc-calls title="Beat click" caption="setBeat moves. setIndex does not.">
+<script type="text/plain">
++ <**Steps** beats={beats}/>                   @ templates/Steps.tsx:1
++   setBeat(n + 1)                             @ templates/Steps.tsx:3
+    setIndex(n)                                @ components/Shell.tsx:28 -- not called from Steps
+</script>
+    </doc-calls>
+  </doc-claim>
+</doc-claim>
+
+<doc-claim aux="shared">
+  <p>One Deck record feeds the shell and the templates.</p>
+  <doc-schema id="deck" lang="ts" title="Deck" caption="tokens set the colors for that deck.">
+<script type="text/plain">
+type TemplateId =
+  | "title"
+  | "bullets"
+  | "split"
+  | "chart"
+  | "quote"
+  | "steps"
+  | "remotion"
+
+type Slide = {
+  id: string
+  title: string
+  template: TemplateId
+  props: Record<string, unknown>
+}
+
+type Deck = {
+  id: string
+  title: string
+  hosts: string[]
+  tokens: { ink: string; accent: string; bg: string }
+  sections: {
+    id: string
+    title: string
+    slides: Slide[]
+  }[]
+}
+</script>
+  </doc-schema>
+</doc-claim>
+
+<doc-claim aux="scope">
+  <p>This plan does not add a CMS, login, or an editor.</p>
+  <ul>
+    <li>A phone layout is out of this plan.</li>
+    <li>The chart template uses CSS bars.</li>
+    <li>Video export stays out on the default path.</li>
+    <li>There is no free-form widget kit.</li>
+  </ul>
+</doc-claim>
+
+</doc-plan>
+</main>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "id": "json-note",
+  "title": "JSON 导入",
+  "system": "kinetic",
+  "hosts": [],
+  "sections": [
+    {
+      "id": "main",
+      "title": "导入",
+      "slides": [
+        {
+          "id": "cover",
+          "title": "封面",
+          "template": "cover",
+          "props": {
+            "kicker": "JSON",
+            "headline": "这一页来自 JSON",
+            "sub": "导入之后仍然可以改字。",
+            "hook": "可编辑",
+            "hookNote": "改完会留在这台浏览器里"
+          }
+        }
+      ]
+    }
+  ]
+}

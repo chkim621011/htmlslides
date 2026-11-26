@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Obsidian Grid — HTML Slide Design System Prototype</title>
+<style>
+  :root {
+    --bg: #09090b;
+    --surface: #111115;
+    --surface-2: #18181f;
+    --border: rgba(255, 255, 255, 0.09);
+    --border-bright: rgba(6, 182, 212, 0.45);
+    --text: #f4f4f5;
+    --muted: #a1a1aa;
+    --dim: #71717a;
+    --cyan: #06b6d4;
+    --violet: #8b5cf6;
+    --emerald: #10b981;
+    --amber: #f59e0b;
+    --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #030305;
+    color: var(--text);
+    font-family: var(--font-sans);
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* Viewport wrapper for 1920x1080 fixed aspect ratio */
+  #viewport {
+    width: 100vw; height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+
+  #stage {
+    width: 1920px; height: 1080px;
+    background: var(--bg);
+    position: relative;
+    overflow: hidden;
+    transform-origin: center center;
+    box-shadow: 0 30px 100px rgba(0,0,0,0.8);
+  }
+
+  /* Ambient Grid & Glow */
+  .bg-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+  }
+  .bg-glow-1 {
+    position: absolute; width: 900px; height: 900px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(6,182,212,0.14) 0%, transparent 65%);
+    top: -320px; right: -200px; pointer-events: none;
+  }
+  .bg-glow-2 {
+    position: absolute; width: 800px; height: 800px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(139,92,246,0.12) 0%, transparent 65%);
+    bottom: -300px; left: -180px; pointer-events: none;
+  }
+
+  /* Slides Container */
+  .slide {
+    position: absolute; inset: 0;
+    padding: 72px 96px 140px 96px; /* Bottom 140px respects subtitle safe zone */
+    display: flex; flex-direction: column;
+    opacity: 0; pointer-events: none;
+    transform: translateY(24px) scale(0.985);
+    transition: opacity 0.55s var(--ease), transform 0.55s var(--ease);
+  }
+  .slide.active {
+    opacity: 1; pointer-events: auto;
+    transform: translateY(0) scale(1);
+  }
+  body.remotion-mode .slide,
+  body.remotion-mode .anim-item {
+    transition: none !important;
+  }
+
+  /* Deterministic staggered animation items */
+  .anim-item {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.5s var(--ease), transform 0.5s var(--ease);
+  }
+  .slide.active .anim-item.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Header Bar */
+  .top-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 36px;
+    font-family: var(--font-mono);
+    font-size: 16px; color: var(--dim);
+    letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 8px 18px; border-radius: 999px;
+    background: rgba(6,182,212,0.1);
+    border: 1px solid rgba(6,182,212,0.3);
+    color: var(--cyan); font-family: var(--font-mono); font-size: 15px;
+  }
+  .pill .dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--cyan);
+    box-shadow: 0 0 12px var(--cyan);
+  }
+
+  /* Typography */
+  h1 {
+    font-size: 86px; font-weight: 800; line-height: 1.08; letter-spacing: -0.03em;
+    background: linear-gradient(135deg, #ffffff 30%, #a5f3fc 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  h2 {
+    font-size: 52px; font-weight: 700; line-height: 1.18; letter-spacing: -0.02em;
+    color: #fff; margin-bottom: 14px;
+  }
+  .subtitle {
+    font-size: 26px; color: var(--muted); line-height: 1.5; max-width: 1060px;
+  }
+
+  /* Bento & Cards */
+  .card {
+    background: linear-gradient(180deg, rgba(24,24,31,0.85), rgba(17,17,21,0.92));
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 32px;
+    position: relative;
+    backdrop-filter: blur(12px);
+  }
+  .card-hover {
+    cursor: pointer;
+    transition: border-color 0.25s, transform 0.25s, box-shadow 0.25s;
+  }
+  .card-hover:hover, .card-hover.selected {
+    border-color: var(--border-bright);
+    transform: translateY(-4px);
+    box-shadow: 0 16px 40px rgba(6,182,212,0.12);
+  }
+
+  /* Slide 1 Hero */
+  .hero-wrap {
+    flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 32px;
+  }
+  .hero-meta {
+    display: flex; gap: 24px; margin-top: 20px;
+  }
+  .meta-chip {
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 16px 26px; border-radius: 14px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .meta-chip span:first-child { font-family: var(--font-mono); font-size: 13px; color: var(--dim); }
+  .meta-chip span:last-child { font-size: 20px; font-weight: 600; color: var(--text); }
+
+  /* Slide 2 Interactive Architecture */
+  .arch-layout {
+    flex: 1; display: grid; grid-template-columns: 1.35fr 1fr; gap: 32px; margin-top: 24px;
+  }
+  .node-flow {
+    display: flex; flex-direction: column; justify-content: space-between; gap: 18px;
+  }
+  .arch-node {
+    display: flex; align-items: center; gap: 22px; padding: 24px 28px;
+  }
+  .node-index {
+    width: 48px; height: 48px; border-radius: 12px;
+    background: rgba(6,182,212,0.14); border: 1px solid rgba(6,182,212,0.4);
+    color: var(--cyan); font-family: var(--font-mono); font-size: 20px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .arch-node.selected .node-index {
+    background: var(--cyan); color: #051317;
+  }
+  .node-title { font-size: 24px; font-weight: 700; margin-bottom: 4px; }
+  .node-desc { font-size: 18px; color: var(--muted); }
+
+  .inspector {
+    display: flex; flex-direction: column; justify-content: space-between;
+    border-color: rgba(6,182,212,0.3);
+  }
+  .inspector-badge {
+    font-family: var(--font-mono); font-size: 14px; color: var(--cyan);
+    margin-bottom: 14px; display: block;
+  }
+  .inspector h3 { font-size: 32px; margin-bottom: 16px; }
+  .inspector p { font-size: 20px; line-height: 1.65; color: var(--muted); margin-bottom: 24px; }
+  .code-box {
+    background: #070709; border: 1px solid var(--border); border-radius: 14px;
+    padding: 22px; font-family: var(--font-mono); font-size: 16px; line-height: 1.6;
+    color: #e4e4e7; white-space: pre-wrap;
+  }
+  .kw { color: #c084fc; }
+  .str { color: #34d399; }
+  .fn { color: #38bdf8; }
+
+  /* Slide 3 Split Comparison with Toggle */
+  .toggle-bar {
+    display: inline-flex; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 6px; gap: 6px; margin-top: 16px; align-self: flex-start;
+  }
+  .toggle-btn {
+    background: transparent; border: none; color: var(--muted);
+    padding: 12px 28px; border-radius: 8px; font-size: 18px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s; font-family: var(--font-sans);
+  }
+  .toggle-btn.active {
+    background: var(--cyan); color: #041317;
+  }
+  .split-grid {
+    flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 28px;
+  }
+  .compare-card { display: flex; flex-direction: column; gap: 22px; }
+  .compare-tag {
+    font-family: var(--font-mono); font-size: 15px; padding: 6px 14px;
+    border-radius: 8px; align-self: flex-start;
+  }
+  .tag-old { background: rgba(245,158,11,0.14); color: var(--amber); }
+  .tag-new { background: rgba(16,185,129,0.14); color: var(--emerald); }
+  .compare-list { list-style: none; display: flex; flex-direction: column; gap: 18px; }
+  .compare-list li {
+    font-size: 21px; line-height: 1.5; color: var(--text);
+    padding-left: 28px; position: relative;
+  }
+  .compare-list li::before {
+    content: "▸"; position: absolute; left: 0; color: var(--cyan);
+  }
+
+  /* Slide 4 Metrics & Telemetry */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 28px;
+  }
+  .kpi-card { display: flex; flex-direction: column; gap: 12px; }
+  .kpi-val {
+    font-family: var(--font-mono); font-size: 68px; font-weight: 800; color: #fff;
+    letter-spacing: -0.03em;
+  }
+  .kpi-val span { color: var(--cyan); font-size: 40px; }
+  .kpi-label { font-size: 20px; color: var(--muted); }
+  .bar-chart {
+    flex: 1; margin-top: 28px; display: flex; flex-direction: column; justify-content: center; gap: 22px;
+  }
+  .bar-row { display: grid; grid-template-columns: 240px 1fr 100px; align-items: center; gap: 24px; }
+  .bar-name { font-size: 20px; font-weight: 600; }
+  .bar-track { height: 22px; background: rgba(255,255,255,0.06); border-radius: 99px; overflow: hidden; }
+  .bar-fill {
+    height: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, var(--cyan), var(--violet));
+    transition: width 0.8s var(--ease);
+  }
+  .bar-num { font-family: var(--font-mono); font-size: 20px; color: var(--cyan); text-align: right; }
+
+  /* Slide 5 Outro */
+  .outro-grid {
+    flex: 1; display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 40px; align-items: center;
+  }
+  .takeaways { display: flex; flex-direction: column; gap: 22px; }
+  .takeaway-item {
+    display: flex; align-items: flex-start; gap: 20px;
+    padding: 24px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border);
+  }
+  .takeaway-num { font-family: var(--font-mono); font-size: 22px; color: var(--cyan); font-weight: 700; }
+  .takeaway-text h4 { font-size: 23px; margin-bottom: 6px; }
+  .takeaway-text p { font-size: 18px; color: var(--muted); }
+
+  /* Safe Zone Overlay */
+  #safe-overlay {
+    position: absolute; inset: 0; pointer-events: none; z-index: 50; display: none;
+  }
+  #safe-overlay.show { display: block; }
+  .safe-subtitle {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 15%;
+    background: rgba(245, 158, 11, 0.14);
+    border-top: 2px dashed rgba(245, 158, 11, 0.7);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono); color: #fcd34d; font-size: 18px;
+  }
+  .safe-pip {
+    position: absolute; right: 48px; bottom: 180px; width: 340px; height: 220px;
+    background: rgba(139, 92, 246, 0.18);
+    border: 2px dashed rgba(139, 92, 246, 0.8);
+    border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono); color: #ddd6fe; font-size: 16px;
+  }
+
+  /* Bottom HUD Controls (Hidden in ?mode=remotion) */
+  #hud {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    background: rgba(17,17,21,0.92); border: 1px solid rgba(255,255,255,0.14);
+    backdrop-filter: blur(12px);
+    padding: 10px 18px; border-radius: 999px;
+    display: flex; align-items: center; gap: 14px; z-index: 100;
+    font-family: var(--font-mono); font-size: 13px; color: var(--text);
+  }
+  body.remotion-mode #hud { display: none; }
+  #hud button {
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12);
+    color: #fff; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+    font-family: var(--font-mono); font-size: 12px;
+  }
+  #hud button:hover { background: rgba(6,182,212,0.25); border-color: var(--cyan); }
+  #hud button.on { background: var(--cyan); color: #041317; font-weight: 700; }
+  #timeline-panel {
+    position: fixed; top: 18px; right: 18px; z-index: 100;
+    background: rgba(17,17,21,0.94); border: 1px solid var(--border-bright);
+    padding: 14px 18px; border-radius: 14px; display: none;
+    font-family: var(--font-mono); font-size: 12px; width: 320px;
+  }
+  #timeline-panel.show { display: block; }
+  #timeline-panel input[type=range] { width: 100%; margin: 8px 0; accent-color: var(--cyan); }
+</style>
+</head>
+<body>
+<div id="viewport">
+  <div id="stage">
+    <div class="bg-grid"></div>
+    <div class="bg-glow-1"></div>
+    <div class="bg-glow-2"></div>
+
+    <!-- SLIDE 1: HERO -->
+    <section class="slide active" data-slide="0">
+      <div class="top-bar">
+        <div class="pill"><span class="dot"></span>OBSIDIAN GRID // DESIGN SYSTEM 01</div>
+        <div>SLIDE 01 / 05 · 1920×1080 · 30FPS READY</div>
+      </div>
+      <div class="hero-wrap">
+        <h1 class="anim-item" data-delay="0">AI Agent 底层架构<br/>从单次对话到多步闭环</h1>
+        <p class="subtitle anim-item" data-delay="12">面向技术分享与产品架构拆解的高对比度暗黑演示系统。支持网页端实时交互与 Remotion 逐帧确定性渲染。</p>
+        <div class="hero-meta anim-item" data-delay="24">
+          <div class="meta-chip"><span>SCENE</span><span>硬核科技 / 架构拆解 / 开发者演讲</span></div>
+          <div class="meta-chip"><span>ENGINE</span><span>Dual-Mode HTML + Remotion Bridge</span></div>
+          <div class="meta-chip"><span>SHORTCUTS</span><span>←/→ 翻页 · G 安全区 · R 帧轴</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: INTERACTIVE ARCHITECTURE -->
+    <section class="slide" data-slide="1">
+      <div class="top-bar">
+        <div class="pill"><span class="dot"></span>02 // INTERACTIVE ARCHITECTURE</div>
+        <div>CLICK NODES TO INSPECT PIPELINE</div>
+      </div>
+      <h2 class="anim-item" data-delay="0">四层核心执行闭环</h2>
+      <p class="subtitle anim-item" data-delay="8">点击左侧任意架构节点，右侧实时检视状态机职责与数据结构（演示时可边讲边点）。</p>
+      <div class="arch-layout">
+        <div class="node-flow">
+          <div class="card card-hover arch-node selected anim-item" data-delay="14" onclick="selectNode(0)">
+            <div class="node-index">01</div>
+            <div><div class="node-title">Perception & Intent Router</div><div class="node-desc">多模态输入解析、上下文压缩与任务意图分类</div></div>
+          </div>
+          <div class="card card-hover arch-node anim-item" data-delay="20" onclick="selectNode(1)">
+            <div class="node-index">02</div>
+            <div><div class="node-title">Planner & ReAct Loop</div><div class="node-desc">任务拆解、工具选择与反思重试机制</div></div>
+          </div>
+          <div class="card card-hover arch-node anim-item" data-delay="26" onclick="selectNode(2)">
+            <div class="node-index">03</div>
+            <div><div class="node-title">Tool Sandbox & Memory</div><div class="node-desc">API 沙箱调用、短期工作记忆与向量检索</div></div>
+          </div>
+          <div class="card card-hover arch-node anim-item" data-delay="32" onclick="selectNode(3)">
+            <div class="node-index">04</div>
+            <div><div class="node-title">Deterministic Renderer</div><div class="node-desc">结构化输出校验与 UI / 视频画布渲染</div></div>
+          </div>
+        </div>
+        <div class="card inspector anim-item" data-delay="22">
+          <div>
+            <span class="inspector-badge" id="ins-badge">MODULE 01 // ROUTER</span>
+            <h3 id="ins-title">Perception & Intent Router</h3>
+            <p id="ins-desc">在进入复杂推理前，使用轻量模型完成意图识别与槽位提取，将 80% 简单查询直接分流，大幅降低延迟与 Token 成本。</p>
+          </div>
+          <div class="code-box" id="ins-code"><span class="kw">const</span> route = <span class="kw">await</span> <span class="fn">classifyIntent</span>({
+  query: userPrompt,
+  contextWindow: <span class="str">"4k_compressed"</span>,
+  fallback: <span class="str">"direct_rag"</span>
+});</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: SPLIT COMPARISON WITH INTERACTIVE MODE -->
+    <section class="slide" data-slide="2">
+      <div class="top-bar">
+        <div class="pill"><span class="dot"></span>03 // PARADIGM COMPARISON</div>
+        <div>INTERACTIVE PERSPECTIVE TOGGLE</div>
+      </div>
+      <h2 class="anim-item" data-delay="0">传统 Workflow vs 自主 Agent</h2>
+      <div class="toggle-bar anim-item" data-delay="10">
+        <button class="toggle-btn active" onclick="setCompareMode('arch', this)">架构视角</button>
+        <button class="toggle-btn" onclick="setCompareMode('pm', this)">产品落地视角</button>
+      </div>
+      <div class="split-grid">
+        <div class="card compare-card anim-item" data-delay="18">
+          <span class="compare-tag tag-old">TRADITIONAL // DETERMINISTIC DAG</span>
+          <h3 style="font-size:30px;" id="cmp-left-title">静态编排工作流</h3>
+          <ul class="compare-list" id="cmp-left-list">
+            <li>所有分支路径在开发期硬编码写死，维护成本随场景指数上升</li>
+            <li>遇到异常输入或工具报错时直接中断，缺乏自我修正能力</li>
+            <li>适合合规性极高、步骤完全固定的批处理流水线</li>
+          </ul>
+        </div>
+        <div class="card compare-card anim-item" data-delay="26" style="border-color: rgba(6,182,212,0.35);">
+          <span class="compare-tag tag-new">AGENTIC // DYNAMIC LOOP</span>
+          <h3 style="font-size:30px;" id="cmp-right-title">目标驱动智能体</h3>
+          <ul class="compare-list" id="cmp-right-list">
+            <li>给定最终目标与工具集，由模型动态规划执行顺序</li>
+            <li>支持 Observation → Reflection 循环，报错后自动调整参数重试</li>
+            <li>通过 Eval 评测集与护栏（Guardrails）实现可控的柔性智能</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: TELEMETRY & PERFORMANCE -->
+    <section class="slide" data-slide="3">
+      <div class="top-bar">
+        <div class="pill"><span class="dot"></span>04 // TELEMETRY & BENCHMARK</div>
+        <div>FRAME-DRIVEN METRICS</div>
+      </div>
+      <h2 class="anim-item" data-delay="0">工程优化后的核心指标对比</h2>
+      <p class="subtitle anim-item" data-delay="8">所有数值与进度条均支持根据 Remotion 帧号确定性插值，也可在演讲中点击高亮对比。</p>
+      <div class="kpi-grid">
+        <div class="card kpi-card anim-item" data-delay="14">
+          <div class="kpi-val">68<span>%</span></div>
+          <div class="kpi-label">首字响应延迟降低（TTFT）</div>
+        </div>
+        <div class="card kpi-card anim-item" data-delay="20">
+          <div class="kpi-val">4.2<span>×</span></div>
+          <div class="kpi-label">复杂多步任务一次通过率提升</div>
+        </div>
+        <div class="card kpi-card anim-item" data-delay="26">
+          <div class="kpi-val">0.03<span>$</span></div>
+          <div class="kpi-label">单次完整闭环推理平均成本</div>
+        </div>
+      </div>
+      <div class="card bar-chart anim-item" data-delay="30">
+        <div class="bar-row">
+          <div class="bar-name">Prompt Caching 命中</div>
+          <div class="bar-track"><div class="bar-fill" style="width:92%"></div></div>
+          <div class="bar-num">92%</div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-name">工具调用 Schema 准确率</div>
+          <div class="bar-track"><div class="bar-fill" style="width:96%"></div></div>
+          <div class="bar-num">96%</div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-name">端到端人工零介入率</div>
+          <div class="bar-track"><div class="bar-fill" style="width:84%"></div></div>
+          <div class="bar-num">84%</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: OUTRO / TAKEAWAYS -->
+    <section class="slide" data-slide="4">
+      <div class="top-bar">
+        <div class="pill"><span class="dot"></span>05 // KEY TAKEAWAYS</div>
+        <div>PIP WEBCAM SAFE ZONE ON RIGHT →</div>
+      </div>
+      <div class="outro-grid">
+        <div>
+          <h2 class="anim-item" data-delay="0" style="margin-bottom:28px;">三条可立即落地的原则</h2>
+          <div class="takeaways">
+            <div class="takeaway-item anim-item" data-delay="10">
+              <div class="takeaway-num">01</div>
+              <div class="takeaway-text"><h4>先画状态机，再写 Prompt</h4><p>把不确定性限制在单个推理节点内，用代码守住主干流程。</p></div>
+            </div>
+            <div class="takeaway-item anim-item" data-delay="18">
+              <div class="takeaway-num">02</div>
+              <div class="takeaway-text"><h4>评测集即产品规格书</h4><p>没有自动化 Eval 的 Agent 迭代，只是在盲目抽卡。</p></div>
+            </div>
+            <div class="takeaway-item anim-item" data-delay="26">
+              <div class="takeaway-num">03</div>
+              <div class="takeaway-text"><h4>一套 HTML，双模输出</h4><p>录屏用交互，成片走 Remotion 帧渲染，彻底告别重复排版。</p></div>
+            </div>
+          </div>
+        </div>
+        <div class="card anim-item" data-delay="32" style="height: 460px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; border-style:dashed;">
+          <div style="font-family:var(--font-mono); color:var(--cyan); font-size:15px; margin-bottom:14px;">SPEAKER PIP / QR SLOT</div>
+          <div style="font-size:28px; font-weight:700; margin-bottom:10px;">口播画中画留白区</div>
+          <div style="font-size:18px; color:var(--muted); max-width:360px;">按 G 键可预览视频字幕安全区与口播摄像头位置</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SAFE ZONE OVERLAY -->
+    <div id="safe-overlay">
+      <div class="safe-pip">PiP WEBCAM ZONE (340×220)</div>
+      <div class="safe-subtitle">SUBTITLE SAFE ZONE (BOTTOM 15% — 162px)</div>
+    </div>
+  </div>
+</div>
+
+<!-- REMOTION TIMELINE SIMULATOR -->
+<div id="timeline-panel">
+  <div style="display:flex; justify-content:space-between; color:var(--cyan); margin-bottom:6px;">
+    <span>REMOTION FRAME SIMULATOR</span>
+    <span id="frame-readout">F: 0 / 90</span>
+  </div>
+  <input type="range" id="frame-slider" min="0" max="90" value="45" />
+  <div style="color:var(--dim); font-size:11px;">URL API: ?mode=remotion&slide=1&frame=30</div>
+</div>
+
+<!-- INTERACTIVE HUD -->
+<div id="hud">
+  <button onclick="prevSlide()">← Prev</button>
+  <span id="slide-counter">01 / 05</span>
+  <button onclick="nextSlide()">Next →</button>
+  <button id="btn-safe" onclick="toggleSafe()">Safe Zone (G)</button>
+  <button id="btn-remotion" onclick="toggleTimeline()">Remotion Frame (R)</button>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  let currentSlide = 0;
+
+  // Responsive 1920x1080 scaling
+  function resizeStage() {
+    const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    document.getElementById('stage').style.transform = `scale(${scale})`;
+  }
+  window.addEventListener('resize', resizeStage);
+  resizeStage();
+
+  // Architecture Node Data
+  const nodeData = [
+    {
+      badge: "MODULE 01 // ROUTER",
+      title: "Perception & Intent Router",
+      desc: "在进入复杂推理前，使用轻量模型完成意图识别与槽位提取，将 80% 简单查询直接分流，大幅降低延迟与 Token 成本。",
+      code: `<span class="kw">const</span> route = <span class="kw">await</span> <span class="fn">classifyIntent</span>({\n  query: userPrompt,\n  contextWindow: <span class="str">"4k_compressed"</span>,\n  fallback: <span class="str">"direct_rag"</span>\n});`
+    },
+    {
+      badge: "MODULE 02 // PLANNER",
+      title: "Planner & ReAct Loop",
+      desc: "基于当前目标动态拆解子任务，结合执行观测结果（Observation）决定继续调用工具还是终止并返回答案。",
+      code: `<span class="kw">while</span> (!state.done && step < 6) {\n  <span class="kw">const</span> action = <span class="kw">await</span> <span class="fn">planNextStep</span>(state);\n  state.<span class="fn">push</span>(<span class="kw">await</span> <span class="fn">execute</span>(action));\n}`
+    },
+    {
+      badge: "MODULE 03 // SANDBOX",
+      title: "Tool Sandbox & Memory",
+      desc: "所有外部 API、代码执行与数据库检索均在受控沙箱中运行，强制 JSON Schema 校验并写入分层记忆。",
+      code: `<span class="kw">const</span> result = <span class="kw">await</span> sandbox.<span class="fn">invoke</span>({\n  tool: <span class="str">"sql_query_readonly"</span>,\n  timeoutMs: 3000,\n  schema: OutputSchema\n});`
+    },
+    {
+      badge: "MODULE 04 // RENDERER",
+      title: "Deterministic Renderer",
+      desc: "将结构化结果绑定到声明式 UI 组件或 Remotion 帧序列，保证交互演示与视频成片的视觉 100% 一致。",
+      code: `window.__SLIDE_API__.<span class="fn">setFrame</span>(frame);\n<span class="kw">return</span> &lt;<span class="fn">ObsidianSlide</span> data={verified} /&gt;;`
+    }
+  ];
+
+  function selectNode(idx) {
+    document.querySelectorAll('.arch-node').forEach((el, i) => el.classList.toggle('selected', i === idx));
+    const d = nodeData[idx];
+    document.getElementById('ins-badge').textContent = d.badge;
+    document.getElementById('ins-title').textContent = d.title;
+    document.getElementById('ins-desc').textContent = d.desc;
+    document.getElementById('ins-code').innerHTML = d.code;
+  }
+
+  // Comparison Toggle
+  const cmpData = {
+    arch: {
+      lt: "静态编排工作流",
+      ll: [
+        "所有分支路径在开发期硬编码写死，维护成本随场景指数上升",
+        "遇到异常输入或工具报错时直接中断，缺乏自我修正能力",
+        "适合合规性极高、步骤完全固定的批处理流水线"
+      ],
+      rt: "目标驱动智能体",
+      rl: [
+        "给定最终目标与工具集，由模型动态规划执行顺序",
+        "支持 Observation → Reflection 循环，报错后自动调整参数重试",
+        "通过 Eval 评测集与护栏（Guardrails）实现可控的柔性智能"
+      ]
+    },
+    pm: {
+      lt: "传统表单与菜单交互",
+      ll: [
+        "用户必须学习系统逻辑，在多层菜单中手动拼接操作",
+        "长尾需求无法覆盖，每次加功能都要改前端页面",
+        "交付的是“工具”，用户自己承担决策和搬运成本"
+      ],
+      rt: "意图驱动交付体验",
+      rl: [
+        "用户直接表达结果预期，Agent 在后台自动编排跨系统调用",
+        "交互界面退居幕后，只在关键确认节点弹出可视化卡片",
+        "交付的是“结果”，产品核心壁垒转向领域工作流沉淀"
+      ]
+    }
+  };
+  function setCompareMode(mode, btn) {
+    document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    const d = cmpData[mode];
+    document.getElementById('cmp-left-title').textContent = d.lt;
+    document.getElementById('cmp-left-list').innerHTML = d.ll.map(t => `<li>${t}</li>`).join('');
+    document.getElementById('cmp-right-title').textContent = d.rt;
+    document.getElementById('cmp-right-list').innerHTML = d.rl.map(t => `<li>${t}</li>`).join('');
+  }
+
+  // Slide Navigation & Deterministic Frame Engine
+  function showSlide(idx, frame = null) {
+    currentSlide = Math.max(0, Math.min(slides.length - 1, idx));
+    slides.forEach((s, i) => s.classList.toggle('active', i === currentSlide));
+    document.getElementById('slide-counter').textContent = `${String(currentSlide + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
+
+    const items = slides[currentSlide].querySelectorAll('.anim-item');
+    if (frame !== null) {
+      applyFrameToSlide(currentSlide, frame);
+    } else {
+      items.forEach(el => {
+        el.style.opacity = '';
+        el.style.transform = '';
+        el.classList.remove('visible');
+        const delay = Number(el.dataset.delay || 0) * 16;
+        setTimeout(() => el.classList.add('visible'), 40 + delay);
+      });
+    }
+  }
+
+  function applyFrameToSlide(slideIdx, frame) {
+    const items = slides[slideIdx].querySelectorAll('.anim-item');
+    items.forEach(el => {
+      const start = Number(el.dataset.delay || 0);
+      const dur = 16;
+      const p = Math.max(0, Math.min(1, (frame - start) / dur));
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.style.opacity = eased.toFixed(3);
+      el.style.transform = `translateY(${((1 - eased) * 28).toFixed(1)}px)`;
+    });
+    document.getElementById('frame-readout').textContent = `F: ${frame} / 90`;
+  }
+
+  function nextSlide() { showSlide(currentSlide + 1); }
+  function prevSlide() { showSlide(currentSlide - 1); }
+  function toggleSafe() {
+    document.getElementById('safe-overlay').classList.toggle('show');
+    document.getElementById('btn-safe').classList.toggle('on');
+  }
+  function toggleTimeline() {
+    const panel = document.getElementById('timeline-panel');
+    const isOpen = panel.classList.toggle('show');
+    document.getElementById('btn-remotion').classList.toggle('on', isOpen);
+    document.body.classList.toggle('remotion-mode', isOpen && new URLSearchParams(location.search).get('mode') === 'remotion');
+    if (isOpen) applyFrameToSlide(currentSlide, Number(document.getElementById('frame-slider').value));
+  }
+
+  document.getElementById('frame-slider').addEventListener('input', (e) => {
+    applyFrameToSlide(currentSlide, Number(e.target.value));
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); nextSlide(); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); prevSlide(); }
+    if (e.key.toLowerCase() === 'g') toggleSafe();
+    if (e.key.toLowerCase() === 'r') toggleTimeline();
+    if (e.key >= '1' && e.key <= '5') showSlide(Number(e.key) - 1);
+  });
+
+  // Public Remotion / Playwright Bridge
+  window.__SLIDE_API__ = {
+    setSlide: (i) => showSlide(i),
+    setFrame: (f) => {
+      document.body.classList.add('remotion-mode');
+      applyFrameToSlide(currentSlide, f);
+    },
+    getMeta: () => ({ designSystem: "Obsidian Grid", width: 1920, height: 1080, fps: 30, totalSlides: slides.length })
+  };
+
+  // Check URL params for headless Remotion capture
+  const params = new URLSearchParams(location.search);
+  const initSlide = Number(params.get('slide') || 0);
+  if (params.get('mode') === 'remotion') {
+    document.body.classList.add('remotion-mode');
+    showSlide(initSlide, Number(params.get('frame') || 45));
+  } else {
+    showSlide(initSlide);
+  }
+</script>
+</body>
+</html>

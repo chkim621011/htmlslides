@@ -1,0 +1,155 @@
+import type { Deck } from "../../lib/deck";
+
+export const deck: Deck = {
+  id: "kinetic",
+  title: "反直觉系统",
+  system: "kinetic",
+  hosts: ["kinetic.slides.app"],
+  tokens: { ink: "#111111", accent: "#ffe14a", bg: "#fffdf5" },
+  sections: [
+    {
+      id: "open",
+      title: "开场",
+      slides: [
+        {
+          id: "cover",
+          title: "封面",
+          template: "cover",
+          props: {
+            kicker: "Kinetic Pop",
+            meta: "HIGH-ENERGY · 30FPS",
+            headline: "3 分钟看懂\n反直觉系统",
+            mark: "反直觉",
+            sub: "高饱和撞色、硬阴影、能点的卡片。给知识区和产品发布用。",
+            hook: "每 8 秒\n一次视觉钩子",
+            badge: "完播率 +42%",
+            hookNote: "翻转、问答、逐帧动画，都在这一套里",
+          },
+        },
+      ],
+    },
+    {
+      id: "play",
+      title: "互动",
+      slides: [
+        {
+          id: "flips",
+          title: "三个误区",
+          template: "flips",
+          props: {
+            kicker: "02 · Flip cards",
+            meta: "点击翻面",
+            headline: "三个最容易踩坑的直觉误区",
+            cards: [
+              {
+                tag: "误区 01",
+                title: "“页面信息越全，观众收获越大”",
+                body: "把整篇逐字稿塞进画面，以为这样就是干货。",
+                backTag: "规律 01",
+                backTitle: "“一页只讲一个钩子”",
+                backBody: "观众同时在听。一页超过大约 30 个字就会开始读不下去，留白才站得住。",
+              },
+              {
+                tag: "误区 02",
+                title: "“动画越多越炫，视频越高级”",
+                body: "每个字都飞进来，注意力被特效拆散。",
+                backTag: "规律 02",
+                backTitle: "“动效只为引导视线”",
+                backBody: "用同一条弹性曲线管入场，只在关键数字和转折上加重。",
+              },
+              {
+                tag: "误区 03",
+                title: "“演示稿和成片必须做两遍”",
+                body: "先做一版页面，录完再去时间线里重做一遍动效。",
+                backTag: "规律 03",
+                backTitle: "“一次编写，两边复用”",
+                backBody: "浏览器里直接讲。要成片时，同一套画面交给 Remotion 逐帧渲染。",
+              },
+            ],
+          },
+        },
+        {
+          id: "formula",
+          title: "黄金三拍",
+          template: "tabs",
+          props: {
+            kicker: "03 · Formula",
+            meta: "点击步骤",
+            headline: "爆款知识视频的黄金三拍",
+            tabs: [
+              {
+                label: "01 · 钩子",
+                num: "01",
+                title: "前 5 秒抛出反直觉冲突",
+                body: "不要从“大家好”开始。用一句大字和一块色把人按在屏幕上。",
+                badge: "SPRING POP",
+                spec: "spring({ fps: 30, config: { damping: 12, stiffness: 180 } })\n再配一声很短的 pop。",
+                tip: "建议停留 4–6 秒",
+              },
+              {
+                label: "02 · 拆解",
+                num: "02",
+                title: "把抽象拆成三块能指的东西",
+                body: "每讲完一点，点亮一块。视线从左到右走，理解成本会掉下来。",
+                badge: "STAGGER REVEAL",
+                spec: "每张卡片错开大约 6 帧再出现，不要一起砸到画面上。",
+                tip: "建议停留 12–18 秒",
+              },
+              {
+                label: "03 · 反转",
+                num: "03",
+                title: "用一句能转发的话收尾",
+                body: "结尾留下一句可以拿走的话，或者一个问题。人像区还在。",
+                badge: "HIGHLIGHT STAMP",
+                spec: "印章从 1.25 落到 1.0，只强调那一个记忆点。",
+                tip: "建议停留 6–8 秒",
+              },
+            ],
+          },
+        },
+        {
+          id: "quiz",
+          title: "随堂小测",
+          template: "quiz",
+          props: {
+            kicker: "04 · Quiz",
+            meta: "选一个",
+            headline: "字幕安全区应该留多少？",
+            waitingTitle: "点左边的选项",
+            waitingBody: "直播或录屏里加一道 10 秒的题，注意力会回来。",
+            rightTitle: "15% 是跨平台比较稳的安全区",
+            rightBody: "1080p 下底部大约 162px，能避开进度条、双语字幕和手机底部的操作栏。",
+            wrongTitle: "这个留白容易让字幕被挡住",
+            wrongBody: "平台进度条和字幕经常吃掉底部 10%–15%。先在版式里留出来，比剪的时候再挪省事。",
+            options: [
+              { text: "A. 底部留 30px 就够了，字幕很小", correct: false },
+              { text: "B. 底部预留约 15%，避开字幕和进度条", correct: true },
+              { text: "C. 不用留，剪辑时把画面整体上移", correct: false },
+            ],
+          },
+        },
+      ],
+    },
+    {
+      id: "end",
+      title: "结尾",
+      slides: [
+        {
+          id: "outro",
+          title: "代码即画布",
+          template: "cover",
+          props: {
+            kicker: "05 · Wrap up",
+            meta: "READY",
+            headline: "代码即画布\n一次编写，两边都能用",
+            mark: "一次编写",
+            sub: "这一页的字可以改。改完还在这台浏览器里，也能下载成 JSON 再导入。",
+            hook: "口播摄像头\n贴纸区",
+            badge: "已避开底部字幕",
+            hookNote: "安全区写进版式，不靠剪辑时临时上移",
+          },
+        },
+      ],
+    },
+  ],
+};
